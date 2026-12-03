@@ -21,6 +21,8 @@ export function FounderLoanCard({ c }: { c: Company }) {
   const max = mine?.maxRepay ?? 0;
   const v = Math.min(parseAmount(amount) ?? 0, max);
   const after = f.netBurn > 0 ? (f.available - v) / f.netBurn : null;
+  // Only when the company owes you something (a new founder's screens stay short).
+  if (owed <= 0) return null;
   return (
     <Card
       title={t('The company owes you')}

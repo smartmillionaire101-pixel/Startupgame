@@ -5,7 +5,7 @@
 import { money, pct } from '../format';
 import { t } from '../i18n';
 import { type Company } from '../store';
-import { Card } from '../ui';
+import { Fold } from '../ui';
 import { stageLabel } from './common';
 import './exits.css';
 
@@ -57,13 +57,14 @@ export function ValuationDrivers({ c }: { c: Company }) {
           ? t('Comparable companies set the price: revenue is still small for this stage.')
           : t('A blend of your revenue and comparable companies sets the price.');
   return (
-    <Card
+    // Folded: the day-one Money screen stays short (the drivers are one tap away).
+    <Fold
+      id="valuation"
       title={t('Why your valuation is what it is')}
       sub={t('{stage}: about {value} pre-money', {
         stage: stageLabel(d.stage),
         value: money(v.value, cur),
       })}
-      className="valuation-card"
     >
       <div data-valuation-drivers="">
         <p className="small">{basis}</p>
@@ -134,6 +135,6 @@ export function ValuationDrivers({ c }: { c: Company }) {
           {t('Investors offer around this, moved by their mood and how your pitch went.')}
         </p>
       </div>
-    </Card>
+    </Fold>
   );
 }

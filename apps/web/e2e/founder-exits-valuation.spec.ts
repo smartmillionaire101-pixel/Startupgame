@@ -14,9 +14,12 @@ test('a founder sees why their valuation is what it is', async ({ page }) => {
   await page.reload();
   await openMoney(page);
   await page.getByRole('tab', { name: 'Fundraising' }).click();
+  // Folded on the first screen: one tap opens it.
+  const fold = page.locator('[data-fold="valuation"]');
+  await fold.locator('summary').click();
   const card = page.locator('[data-valuation-drivers]');
   await expect(card).toBeVisible();
   await expect(card).toContainText('Revenue:');
   await expect(card).toContainText('What would raise it');
-  await shot(page, '7-valuation-drivers', page.locator('.valuation-card'));
+  await shot(page, '7-valuation-drivers', fold);
 });
