@@ -758,7 +758,8 @@ function SellShares({ x }: { x: Listed }) {
   const { send } = useView();
   const [bps, setBps] = useState(2500);
   const cur = x.currency;
-  if (x.yourShares <= 0 || x.lockedUntil !== null) return null;
+  // Market liquidity: the analysis has the sell box with its fill preview.
+  if (x.yourShares <= 0 || x.lockedUntil !== null || x.trade?.liquidity) return null;
   return (
     <div className="row" data-listed={x.companyId}>
       <Segmented

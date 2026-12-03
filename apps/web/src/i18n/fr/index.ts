@@ -119,6 +119,7 @@ import { pitchMeeting } from './pitch-meeting';
 import { uiR7 } from './ui-r7';
 import { gamesR7 } from './games-r7';
 import { engineTexts } from './engine-texts';
+import { marketLiquidity } from './market-liquidity';
 import { introsR7 } from './intros-r7';
 
 export const FR_PARTS: Record<string, Record<string, string>> = {
@@ -243,6 +244,7 @@ export const FR_PARTS: Record<string, Record<string, string>> = {
   customers,
   round4,
   branches,
+  marketLiquidity,
 };
 
 export const FR: Record<string, string> = Object.assign({}, ...Object.values(FR_PARTS));
