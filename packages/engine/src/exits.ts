@@ -47,7 +47,16 @@ import {
 import { fundCanInvest } from './lpfunds.js';
 import { distributeFund } from './funds.js';
 import { applyStarEvent } from './stars.js';
-import { feedbackOn } from './releases.js';
+import { feedbackOn, liquidityOn } from './releases.js';
+import {
+  applyFill,
+  bookOf,
+  fairPrice,
+  fillPlan,
+  reversionOf,
+  sharesForAmount,
+} from './liquidity.js';
+import { queueBlock } from './exchange.js';
 import { homeFirst, recentNews } from './stocks.js';
 import { monthlyGrowth, valueCompany } from './valuation.js';
 import type { Company, Fund, Id, MarketState, Player, SecondaryOffer, World } from './types.js';
@@ -710,6 +719,8 @@ export function sellShares(
   bps: number,
   now?: number,
   fundId?: Id,
+  /** Market liquidity: sell exactly this many shares (a block order's tranche), never queue the rest. */
+  tranche?: number,
 ) {
   const c = getListed(world, companyId);
   const m = getMarket(world, c.market);
@@ -731,11 +742,15 @@ export function sellShares(
     'shares.locked',
     `Your shares are locked up until month ${until}: early holders can’t sell straight after a listing.`,
   );
-  const shares = Math.floor((holding.shares * bps) / 10_000);
-  ensure(shares > 0, 'shares.tiny', 'That is less than one share.');
+  const asked = tranche ?? Math.floor((holding.shares * bps) / 10_000);
+  ensure(asked > 0, 'shares.tiny', 'That is less than one share.');
   checkSell(world, me, c, now);
   const price = ipo.price!;
-  const gross = Math.round(shares * price);
+  // Market liquidity: AI market makers and investors take the sale, walking the book.
+  const plan = liquidityOn(world) ? fillPlan(bookOf(world, c), 'sell', asked) : null;
+  ensure(!plan || plan.shares > 0, 'shares.depth', 'No buyers at a sensible price right now.');
+  const shares = plan ? plan.shares : asked;
+  const gross = plan ? plan.gross : Math.round(shares * price);
   const fee = Math.round((gross * EXITS.ipo.brokerBps) / 10_000);
   const proceeds = gross - fee;
   ensure(proceeds > 0, 'shares.tiny', 'Too small to sell.');
@@ -749,17 +764,28 @@ export function sellShares(
   if (ipo.basis) ipo.basis[holderId] = basisAll - basisSold;
   const pos = world.positions[`${holderId}:${c.id}`];
   if (pos) pos.returned += proceeds;
-  // A big sale nudges the price down a little.
-  const fd = fullyDiluted(c.capTable);
-  ipo.price = Math.max(price * (1 - (0.5 * shares) / fd), price * 0.9);
-  c.capTable.lastPrice = ipo.price;
+  if (plan) applyFill(world, c, plan);
+  else {
+    // A big sale nudges the price down a little.
+    const fd = fullyDiluted(c.capTable);
+    ipo.price = Math.max(price * (1 - (0.5 * shares) / fd), price * 0.9);
+    c.capTable.lastPrice = ipo.price;
+  }
+  // What the market couldn't take now sells in tranches at the next month ends.
+  const block =
+    plan && plan.remainder > 0 && tranche === undefined
+      ? queueBlock(world, me, c, plan.remainder, fund?.id)
+      : null;
+  const fill = plan
+    ? { avgPrice: plan.avgPrice, tranches: plan.tranches, remainder: plan.remainder, block }
+    : {};
   if (fund) {
     // The fund's cash goes to its LPs (then carry), like any exit.
     withTx(world, { kind: 'sale' }, () =>
       transfer(world, m.ext.lps, fund.account, proceeds, `Shares sold: ${c.name}`, m.month),
     );
     distributeFund(world, fund, proceeds, m.month);
-    return { shares, gross, fee, tax: 0, net: proceeds, gain: proceeds - basisSold };
+    return { shares, gross, fee, tax: 0, net: proceeds, gain: proceeds - basisSold, ...fill };
   }
   const paid = payShareSale(
     world,
@@ -772,7 +798,7 @@ export function sellShares(
   afterSell(world, me, c, basisSold, proceeds - basisSold);
   if (c.founderIds.includes(me.id))
     achieve(world, me, 'founder.public-sale', 'Sold shares on the market', m.month);
-  return { shares, gross, fee, ...paid };
+  return { shares, gross, fee, ...paid, ...fill };
 }
 
 /** Cost (company currency) of `shares` at today's price, broker's fee included. */
@@ -802,17 +828,23 @@ export function buyShares(
   const fund = fundId ? crossoverFund(world, me, fundId, c.id) : undefined;
   const holderId = fund?.id ?? me.id;
   const from = fund?.account ?? me.accounts.local;
-  const price = ipo.price!;
-  const perShare = price * (1 + EXITS.ipo.brokerBps / 10_000);
   const pubId = `pub:${c.id}`;
   const float = c.capTable.holdings[pubId]?.shares ?? 0;
-  const shares = Math.min(float, Math.floor(amount / perShare));
+  // Market liquidity: buy from the market makers' asks, walking the book.
+  const book = liquidityOn(world) ? bookOf(world, c) : null;
+  const shares = book
+    ? sharesForAmount(book, amount, EXITS.ipo.brokerBps)
+    : Math.min(float, Math.floor(amount / (ipo.price! * (1 + EXITS.ipo.brokerBps / 10_000))));
   ensure(
     shares > 0,
     'shares.tiny',
     float > 0 ? 'Not enough for one share.' : 'No shares for sale right now.',
   );
-  const cost = buyCost(c, shares);
+  const plan = book ? fillPlan(book, 'buy', shares) : null;
+  const price = plan ? plan.avgPrice : ipo.price!;
+  const cost = plan
+    ? plan.gross + Math.round((plan.gross * EXITS.ipo.brokerBps) / 10_000)
+    : buyCost(c, shares);
   const acc = account(world, from);
   ensure(
     acc.balance >= costIn(world, cost, m.data.currency, acc.currency),
@@ -836,6 +868,7 @@ export function buyShares(
     writtenOff: false,
   });
   pos.invested += cost;
+  if (plan) applyFill(world, c, plan);
   afterBuy(world, me, c, shares, cost, !fund);
   achieve(world, me, 'investor.public-shares', 'Bought shares on the stock market', m.month);
   return { shares, cost, price };
@@ -868,11 +901,14 @@ export function settlePublicMarket(world: World, marketId: string, month: number
       continue;
     }
     const fd = fullyDiluted(c.capTable);
-    const fair = fd > 0 ? fairValue(world, c) / fd : 0;
+    // Market liquidity: fair value from fundamentals, a stronger pull without news.
+    const liq = liquidityOn(world);
+    const fair = liq ? fairPrice(world, c) : fd > 0 ? fairValue(world, c) / fd : 0;
     const price = c.ipo.price ?? fair;
     const rng = deriveRng(world.seed, 'ipo', c.id, month);
     const noise = (rng.next() * 2 - 1) * EXITS.ipo.noise;
-    const drift = price + EXITS.ipo.reversion * (fair - price);
+    const pull = liq ? reversionOf(world, c, month) : EXITS.ipo.reversion;
+    const drift = price + pull * (fair - price);
     const [lo, hi] = EXITS.ipo.band;
     const next = clamp(drift * (1 + noise), fair * lo, fair * hi);
     c.ipo.prevPrice = price;

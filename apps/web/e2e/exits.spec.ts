@@ -134,7 +134,7 @@ test('an investor buys shares on the stock market', async ({ page, browser }) =>
   await row.click();
   const analysis = phone.locator('[data-analysis]');
   await analysis.getByLabel('Amount to invest').fill('100k');
-  await analysis.getByRole('button', { name: /^Buy at/ }).click();
+  await analysis.getByRole('button', { name: /^Buy (at|[\d,]+ shares at about)/ }).click();
   await expect(p.getByText(/Bought [\d,]+ shares\./)).toBeVisible();
   await expect(analysis.locator('[data-holding]')).toContainText('You hold');
   const view = await state(p);

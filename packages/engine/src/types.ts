@@ -2994,6 +2994,20 @@ export interface ExchangeState {
   bought: { month: number; by: Record<string, number> };
   /** The index fund's fee owed in fractions of a share, by company (paid as whole shares). */
   feeOwed?: Record<Id, number>;
+  /** Market liquidity (liquidity.ts, LIQUIDITY_NOTE): the market makers' state per listing. */
+  liq?: Record<Id, LiquidityState>;
+}
+
+/** The AI market makers' book-keeping for one listing (liquidity.ts). */
+export interface LiquidityState {
+  /** Shares the makers bought from players and still hold (negative: sold to them). */
+  inv: number;
+  /** Money players traded this market month, and last month. */
+  vol: number;
+  lastVol: number;
+  month: number;
+  /** The company's buyback at the last month end (local minor units). */
+  buyback?: number;
 }
 
 /** A limit order, filled at a settlement if the price crosses (Phase 2). */
@@ -3012,6 +3026,11 @@ export interface ShareOrder {
   status: 'open' | 'filled' | 'cancelled' | 'expired';
   fill?: { month: number; price: number; shares: number };
   reason?: string;
+  /**
+   * Market liquidity: the rest of a big sale the market couldn't take at
+   * once, sold in tranches at month ends (`amount` is unused). Missing = a limit order.
+   */
+  block?: { shares: number; sold: number; gross: number; fundId?: Id };
 }
 
 export interface Governor {

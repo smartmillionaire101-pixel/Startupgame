@@ -19,6 +19,7 @@ import { INVESTOR } from './data/investor.js';
 import { EXITS, isListed } from './exits.js';
 import { getMarket } from './helpers.js';
 import { account, valueIn } from './ledger.js';
+import { liquidityView } from './liquidity.js';
 import { investorOn } from './releases.js';
 import type { Company, MarketState, Player, World } from './types.js';
 import { monthlyGrowth } from './valuation.js';
@@ -290,6 +291,10 @@ export function stockAnalysis(
     brokerBps: EXITS.ipo.brokerBps,
     /** Limit orders exist on this exchange (investor-career worlds). */
     limitOrders: investorOn(world),
+    /** Market liquidity: the book for the order preview, depth and volume (null before the note). */
+    liquidity: liquidityView(world, c),
+    /** Your shares here (a holding you can sell, after any lock-up). */
+    yourShares: c.capTable.holdings[p.id]?.shares ?? 0,
   };
 }
 
