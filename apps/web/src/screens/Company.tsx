@@ -15,7 +15,9 @@ import {
   titleCase,
 } from '../format';
 import { locale, t, tx } from '../i18n';
-import { useView, type Company as CompanyT } from '../store';
+import { useCompany, useView, type Company as CompanyT } from '../store';
+import { CompanySwitcher, SubsidiaryCard } from './Group';
+import { ExitHistory, SellSection } from './Sell';
 import { Bar, Button, Card, Confirm, Empty, Field, Fold, Pill, Segmented, Sheet } from '../ui';
 import { ExpansionCard } from './Expansion';
 import { BranchesSection } from './Branches';
@@ -50,7 +52,8 @@ type Tab =
   | 'team'
   | 'suppliers'
   | 'board'
-  | 'rules';
+  | 'rules'
+  | 'sell';
 
 const tabLabel = (tab: Tab) =>
   ({
@@ -63,6 +66,7 @@ const tabLabel = (tab: Tab) =>
     suppliers: t('Suppliers'),
     board: t('Board'),
     rules: t('Rules'),
+    sell: t('Sell'),
   })[tab];
 
 /**
@@ -80,6 +84,7 @@ const TAB_STAGE: Record<Tab, number> = {
   board: stageAt('seed'),
   suppliers: stageAt('growth'),
   branches: stageAt('growth'),
+  sell: stageAt('series-a'),
 };
 const TABS: Tab[] = [
   'product',
@@ -91,6 +96,7 @@ const TABS: Tab[] = [
   'suppliers',
   'board',
   'rules',
+  'sell',
 ];
 
 /** Tabs for the stage a company is at: this stage's first, then earlier ones, then later. */
@@ -235,7 +241,8 @@ export function CompanyScreen() {
     setTabNow(next);
     setFocus(null);
   };
-  const c = view.companies.find((x) => x.status === 'active');
+  // Founder exits: the company chosen at the top (you may run a subsidiary too).
+  const { company: c } = useCompany();
   if (!c) {
     // A founder sets up the company right here, not under Me (player feedback).
     if (view.me.role !== 'founder')
@@ -244,6 +251,7 @@ export function CompanyScreen() {
     if (view.setupOn)
       return (
         <>
+          <ExitHistory />
           <SetupTracker idea />
           <section className="card" data-company-setup="">
             <h2>{t('1 · Idea & industry')}</h2>
@@ -295,6 +303,9 @@ export function CompanyScreen() {
         </span>
         <Pill>{c.industryLabel}</Pill>
       </header>
+      {/* Founder exits: the companies you run, and a subsidiary you bought. */}
+      <CompanySwitcher />
+      <SubsidiaryCard c={c} onSell={() => setTab('sell')} />
       {/* A company asleep (hibernating) says so first, with the way to wake it. */}
       <HibernationBanner c={c} />
       {/* Founder setup: the done card hands over to the stage tracker (companies
@@ -420,6 +431,7 @@ export function CompanyScreen() {
         {tab === 'suppliers' && <Suppliers c={c} />}
         {tab === 'board' && <Board c={c} />}
         {tab === 'rules' && <Rules c={c} />}
+        {tab === 'sell' && <SellSection c={c} />}
       </ScreenBoundary>
     </>
   );

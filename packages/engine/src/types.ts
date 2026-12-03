@@ -373,6 +373,8 @@ export interface Player {
    * gain over cost and the tax paid, in `currency`. Missing = nothing sold yet.
    */
   realised?: { currency: Currency; proceeds: number; gains: number; tax: number };
+  /** Founder exits: companies this player sold (or held when they were sold). Missing = none. */
+  exits?: ExitRecord[];
   /** Founder Journey 5, chapter 7: gifts, a career at a DFI or bank, a second company. */
   allocator?: PlayerAllocator;
   /** Investor career (investor blueprint §2–3): the ladder, invitations, first session. Missing = none. */
@@ -1606,6 +1608,11 @@ export interface Company {
   /** Founder Journey 5: secondary sales of founders' shares. Missing = none. */
   secondaries?: SecondarySale[];
   /**
+   * Founder exits: the sale process. `since` while up for sale; when buyers
+   * were last asked for bids, and when one last called unprompted. Missing = never.
+   */
+  sale?: { since?: number; lastBidsMonth?: number; lastInboundMonth?: number };
+  /**
    * Founder setup (setup.ts, feedback note): register, fund, plan and lease
    * an office before the company starts spending. Missing = founded the old way.
    */
@@ -2540,6 +2547,9 @@ export interface AcquisitionTerms {
   flags?: string[];
   /** Investment bank advising the buyer; paid a fee on completion. */
   advisorBankId?: Id;
+  /** Founder exits: the fictional acquirer (data/acquirers.ts) and its kind. */
+  acquirerId?: string;
+  acquirerKind?: 'conglomerate' | 'strategic' | 'pe';
 }
 
 /** A bank lends to a person (§8 "Personal loans and credit profiles"). */
@@ -3874,4 +3884,21 @@ export interface StartupApplication {
   /** City lenders that approved too (names). */
   alsoApproved: string[];
   declineReason?: string;
+}
+
+/** A sale this player was paid from (founder exits). */
+export interface ExitRecord {
+  companyId: Id;
+  name: string;
+  buyer: string;
+  month: number;
+  currency: Currency;
+  /** The headline price. */
+  price: number;
+  /** What this player received before tax (shares after preferences), and the tax. */
+  received: number;
+  tax: number;
+  /** Founder loans repaid to this player out of the sale. */
+  loanRepaid: number;
+  founder: boolean;
 }

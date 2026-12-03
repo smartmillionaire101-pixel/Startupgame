@@ -16,6 +16,8 @@ import {
   jobsOn,
   dealflowOn,
   placesOn,
+  FOUNDER_EXITS_NOTE,
+  founderExitsOn,
   LIQUIDITY_NOTE,
   liquidityOn,
   branchesOn,
@@ -152,6 +154,7 @@ describe('the world on a key-value store', () => {
     // A new world's first (and only) note is this one: quizzes still use the built-in bank,
     // and the earlier exits and journey-events switches are on too.
     const w = { announcements: [RELEASE_NOTE.id] } as unknown as World;
+    expect(founderExitsOn(w)).toBe(true);
     expect(branchesOn(w)).toBe(true);
     expect(dealNeedsOn(w)).toBe(true);
     expect(customersOn(w)).toBe(true);

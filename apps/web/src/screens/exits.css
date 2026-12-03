@@ -1,0 +1,86 @@
+/* Founder exits: the company switcher, Company → Sell, founder loans, valuation drivers. */
+.company-switch {
+  display: flex;
+  gap: var(--sp-2);
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.company-switch button {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  min-width: 9rem;
+  max-width: 14rem;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.company-switch button.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.company-switch strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sell-section {
+  min-width: 0;
+}
+.fundamentals {
+  margin: var(--sp-2) 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 2px;
+}
+.offer-card {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.offer-card:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+.offer-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.offer-card .row.between {
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+.offer-card .link {
+  justify-self: start;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.payout tr.is-you td {
+  font-weight: 700;
+  background: var(--money-soft);
+  color: var(--money);
+}
+.small.warn {
+  color: var(--warn);
+}
+.subsidiary-card .row.wrap,
+.sell-section .row.wrap {
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.valuation-card table td:first-child {
+  white-space: normal;
+}

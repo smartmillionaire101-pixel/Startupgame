@@ -21,7 +21,8 @@ export type CompanySection =
   | 'team'
   | 'suppliers'
   | 'board'
-  | 'rules';
+  | 'rules'
+  | 'sell';
 
 /**
  * What to show once a Company section opens (round 4: a step's "Do it now"
@@ -161,6 +162,8 @@ export function inboxTarget(item: InboxLike, view: ViewLike): Target | null {
         // Your own company: the section that matters.
         if (item.kind === 'staff' || /\b(raise|took another job|hire|candidate)/i.test(text))
           return company('team');
+        // Founder exits: an offer to buy your company opens Company → Sell.
+        if (/\b(wants to buy|bid .* for|offers to buy)\b/i.test(text)) return company('sell');
         if (/\bvote\b|\bboard\b/i.test(text)) return company('board');
         const place = capitalPlaces(view).find((p) => p.name && text.includes(p.name));
         if (place) return { kind: 'place', place: `cap:${place.id}` };

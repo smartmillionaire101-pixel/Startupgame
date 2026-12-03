@@ -241,6 +241,16 @@ export const commandSchema = z.discriminatedUnion('type', [
     revenueModel: z.enum(REVENUE_MODELS).optional(),
   }),
   z.object({ type: z.literal('company.shutdown'), companyId: id }),
+  // Founder exits: sell the company, merge a subsidiary in.
+  z.object({ type: z.literal('company.sale.start'), companyId: id }),
+  z.object({ type: z.literal('company.sale.stop'), companyId: id }),
+  z.object({ type: z.literal('company.merge'), companyId: id }),
+  /** Dev tools only (the server's dev route): a company as a founder would have it at Series A. */
+  z.object({
+    type: z.literal('company.devScenario'),
+    companyId: id,
+    scenario: z.enum(['series-a', 'offer']),
+  }),
   z.object({
     type: z.literal('company.loan'),
     companyId: id,
@@ -1614,6 +1624,7 @@ export const SYSTEM_COMMANDS: ReadonlySet<CommandType> = new Set([
   'market.settleBatch',
   'market.data',
   'market.devClock',
+  'company.devScenario',
   'player.anonymize',
   'system.announce',
 ]);

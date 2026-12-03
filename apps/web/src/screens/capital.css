@@ -58,6 +58,9 @@
   gap: 0.5rem;
   flex-wrap: wrap;
 }
+.wealth-secondary {
+  flex-basis: 100%;
+}
 .wealth-realised {
   display: grid;
   gap: 0.2rem;

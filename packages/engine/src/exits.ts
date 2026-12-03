@@ -47,7 +47,7 @@ import {
 import { fundCanInvest } from './lpfunds.js';
 import { distributeFund } from './funds.js';
 import { applyStarEvent } from './stars.js';
-import { feedbackOn, liquidityOn } from './releases.js';
+import { feedbackOn, founderExitsOn, liquidityOn } from './releases.js';
 import {
   applyFill,
   bookOf,
@@ -190,12 +190,113 @@ export function boardConsents(world: World, c: Company): { needed: boolean; ok: 
 
 export type SecondaryBuyer = 'investor' | 'player' | 'outside';
 
-export function secondaryPrice(c: Company, kind: SecondaryBuyer): number {
-  return referencePrice(c) * (1 - EXITS.secondary.discountBps[kind] / 10_000);
+/**
+ * Founder secondaries after the founder-exits note (player feedback at Series
+ * A: "the company is valued at that much but when I want to sell my shares I
+ * get unfair pricing; also restricts me on how much I can sell"). The price
+ * anchors on the last round price (the same price the wealth card marks
+ * shares at), less a modest discount set by momentum, stage and a round
+ * alongside; the cap grows with the stage.
+ */
+export const SECONDARY = {
+  /** Most of a founder's holding sold in any 12 months, bps, by last round. */
+  capBps: { early: 1_000, 'series-a': 3_000, 'series-b': 4_000, 'series-c': 5_000 },
+  /** Within this many months of a priced round, buyers are already at the table. */
+  alongsideMonths: 2,
+  alongsideCapBps: 1_000,
+  alongsideDiscountBps: -500,
+  /** Base discount to the last round price, bps. */
+  baseBps: { investor: 1_000, player: 1_000, outside: 1_500 } as Record<SecondaryBuyer, number>,
+  /** Extra discount by momentum, bps. */
+  momentumBps: { hot: 0, steady: 500, cooling: 1_000 },
+  /** Series B and later: deeper secondary demand. */
+  laterStageBps: -250,
+  discountRange: [750, 2_500] as const,
+  /** A cooling company's buyers take half the usual amount. */
+  coolingCapShare: 0.5,
+  /** One founder secondary a month (each month's sale is priced on that month's numbers). */
+  cooldownMonths: 1,
+} as const;
+
+export type Momentum = 'hot' | 'steady' | 'cooling';
+
+/** How buyers read the company: growing fast (or profitably), steady, or cooling. */
+export function momentumOf(_world: World, c: Company): Momentum {
+  const g = monthlyGrowth(c);
+  const profitable = (lastPnl(c)?.net ?? 0) > 0;
+  if (c.distress || c.hibernation || g < 0) return 'cooling';
+  if (g >= 0.05 || (profitable && g >= 0.02)) return 'hot';
+  return 'steady';
+}
+
+const roundAlongside = (world: World, c: Company) =>
+  c.capTable.lastPrice > 0 &&
+  c.lastRaiseMonth !== null &&
+  getMarket(world, c.market).month - c.lastRaiseMonth <= SECONDARY.alongsideMonths;
+
+/** The discount a buyer asks (bps) and the reasons, after the founder-exits note. */
+export function secondaryDiscount(
+  world: World,
+  c: Company,
+  kind: SecondaryBuyer,
+): { bps: number; momentum: Momentum; alongside: boolean; laterStage: boolean } {
+  const momentum = momentumOf(world, c);
+  const alongside = roundAlongside(world, c);
+  const laterStage = c.lastRound === 'series-b' || c.lastRound === 'series-c';
+  const raw =
+    SECONDARY.baseBps[kind] +
+    SECONDARY.momentumBps[momentum] +
+    (alongside ? SECONDARY.alongsideDiscountBps : 0) +
+    (laterStage ? SECONDARY.laterStageBps : 0);
+  return {
+    bps: clamp(raw, SECONDARY.discountRange[0], SECONDARY.discountRange[1]),
+    momentum,
+    alongside,
+    laterStage,
+  };
+}
+
+/** The discount (bps) a buyer of this kind takes to the last round price. */
+export function discountBps(world: World | undefined, c: Company, kind: SecondaryBuyer): number {
+  if (world && founderExitsOn(world)) return secondaryDiscount(world, c, kind).bps;
+  return EXITS.secondary.discountBps[kind];
+}
+
+/** Most of their holding a founder may sell in 12 months (bps), and why. */
+export function secondaryCap(world: World, c: Company): { bps: number; why: string } {
+  if (!founderExitsOn(world))
+    return {
+      bps: EXITS.secondary.maxBpsPerYear,
+      why: 'Investors want founders to keep most of their shares.',
+    };
+  const stage =
+    c.lastRound === 'series-a' || c.lastRound === 'series-b' || c.lastRound === 'series-c'
+      ? c.lastRound
+      : 'early';
+  let bps: number = SECONDARY.capBps[stage];
+  const parts = [
+    stage === 'early'
+      ? 'Before a Series A, buyers take up to 10% of a founder’s shares a year.'
+      : `After your ${stage === 'series-a' ? 'Series A' : stage === 'series-b' ? 'Series B' : 'Series C'}, buyers take up to ${bps / 100}% of a founder’s shares a year.`,
+  ];
+  if (roundAlongside(world, c)) {
+    bps += SECONDARY.alongsideCapBps;
+    parts.push(`Alongside your round: ${SECONDARY.alongsideCapBps / 100}% more.`);
+  }
+  if (momentumOf(world, c) === 'cooling') {
+    bps = Math.round(bps * SECONDARY.coolingCapShare);
+    parts.push('Revenue is shrinking, so buyers take half as much.');
+  }
+  parts.push('Investors want the founder to keep most of the company.');
+  return { bps, why: parts.join(' ') };
+}
+
+export function secondaryPrice(c: Company, kind: SecondaryBuyer, world?: World): number {
+  return referencePrice(c) * (1 - discountBps(world, c, kind) / 10_000);
 }
 
 /** Why a founder can't sell `bps` of their shares right now (null: they can). */
-function secondaryBlocker(world: World, c: Company, seller: Player, bps: number) {
+export function secondaryBlocker(world: World, c: Company, seller: Player, bps: number) {
   const m = getMarket(world, c.market);
   if (c.status !== 'active') return 'This company is no longer operating.';
   if (c.ipo?.status === 'listed') return 'Your company is listed: sell on the market instead.';
@@ -203,8 +304,16 @@ function secondaryBlocker(world: World, c: Company, seller: Player, bps: number)
   if (sharesOf(c.capTable, seller.id) <= 0) return 'You hold no shares in this company.';
   if (referencePrice(c) <= 0) return 'There is no share price yet: raise a round first.';
   const used = soldThisYear(c, seller.id, m.month);
-  if (used + bps > EXITS.secondary.maxBpsPerYear)
-    return `You can sell at most ${EXITS.secondary.maxBpsPerYear / 100}% of your shares in a year (${(EXITS.secondary.maxBpsPerYear - used) / 100}% left).`;
+  const cap = secondaryCap(world, c).bps;
+  if (used + bps > cap)
+    return `You can sell at most ${cap / 100}% of your shares in a year (${Math.max(0, cap - used) / 100}% left).`;
+  if (
+    founderExitsOn(world) &&
+    (c.secondaries ?? []).some(
+      (x) => x.sellerId === seller.id && x.month > m.month - SECONDARY.cooldownMonths,
+    )
+  )
+    return 'You sold shares this month: the next sale can be next month.';
   if (!boardConsents(world, c).ok)
     return 'Your board said no: they won’t let a founder cash out while the company is short of runway.';
   return null;
@@ -321,7 +430,7 @@ export function proposeSecondary(
 
   // A real player decides: an offer card they accept or decline.
   const offerTo = (decider: Player, holderId: Id) => {
-    const price = Math.round(shares * secondaryPrice(c, 'player'));
+    const price = Math.round(shares * secondaryPrice(c, 'player', world));
     ensure(price > 0, 'secondary.price', 'There is no price for these shares yet.');
     const offers = (world.secondaryOffers ??= {});
     ensure(
@@ -350,7 +459,7 @@ export function proposeSecondary(
     notify(world, decider.id, {
       month: m.month,
       kind: 'deal',
-      text: `${me.name} offers you ${bps / 100}% of their ${c.name} shares for ${money(m, price)} (a ${EXITS.secondary.discountBps.player / 100}% discount to the last round). Answer in Capital.`,
+      text: `${me.name} offers you ${bps / 100}% of their ${c.name} shares for ${money(m, price)} (a ${discountBps(world, c, 'player') / 100}% discount to the last round). Answer in Capital.`,
     });
     return { offerId: id, price, shares, waiting: true };
   };
@@ -375,7 +484,7 @@ export function proposeSecondary(
     );
     const manager = fund.managerId ? world.players[fund.managerId] : undefined;
     if (manager && !manager.ai) return offerTo(manager, fund.id);
-    const price = Math.round(shares * secondaryPrice(c, 'investor'));
+    const price = Math.round(shares * secondaryPrice(c, 'investor', world));
     return executeSecondary(
       world,
       c,
@@ -387,7 +496,7 @@ export function proposeSecondary(
     );
   }
   // An outside secondary fund: always there, but at a steeper discount.
-  const price = Math.round(shares * secondaryPrice(c, 'outside'));
+  const price = Math.round(shares * secondaryPrice(c, 'outside', world));
   ensure(price > 0, 'secondary.price', 'There is no price for these shares yet.');
   return executeSecondary(
     world,
@@ -1025,16 +1134,30 @@ export function exitOptionsView(world: World, p: Player) {
         acquisitionOffers: offers,
         secondary: {
           blocked: secondaryBlocker(world, c, p, 100),
-          leftBps: Math.max(0, EXITS.secondary.maxBpsPerYear - used),
-          maxBpsPerYear: EXITS.secondary.maxBpsPerYear,
+          leftBps: Math.max(0, secondaryCap(world, c).bps - used),
+          maxBpsPerYear: secondaryCap(world, c).bps,
+          /** Founder exits: why the cap is what it is. */
+          capWhy: secondaryCap(world, c).why,
+          /** Founder exits: how buyers read the company, and what sets the discount. */
+          terms: founderExitsOn(world)
+            ? {
+                ...secondaryDiscount(world, c, 'investor'),
+                growth: Math.round(monthlyGrowth(c) * 1000) / 1000,
+                outsideBps: discountBps(world, c, 'outside'),
+              }
+            : null,
           boardConsentNeeded: board.needed,
           boardConsents: board.ok,
           prices: {
-            investor: round2(secondaryPrice(c, 'investor')),
-            player: round2(secondaryPrice(c, 'player')),
-            outside: round2(secondaryPrice(c, 'outside')),
+            investor: round2(secondaryPrice(c, 'investor', world)),
+            player: round2(secondaryPrice(c, 'player', world)),
+            outside: round2(secondaryPrice(c, 'outside', world)),
           },
-          discountBps: EXITS.secondary.discountBps,
+          discountBps: {
+            investor: discountBps(world, c, 'investor'),
+            player: discountBps(world, c, 'player'),
+            outside: discountBps(world, c, 'outside'),
+          },
           capitalGainsRate: m.data.tax.capitalGains,
           investors,
           pending: Object.values(world.secondaryOffers ?? {})

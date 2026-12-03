@@ -166,6 +166,7 @@ import {
   placesOn,
   shopOn,
   branchesOn,
+  founderExitsOn,
 } from './releases.js';
 import { expertiseOf } from './cofounders.js';
 import {
@@ -273,7 +274,8 @@ import {
   setBranchBudget,
 } from './branches.js';
 import { enterCompetition, joinJudges, scoreEntry } from './competitions.js';
-import { proposeAcquisition } from './acquisitions.js';
+import { mergeSubsidiary, proposeAcquisition } from './acquisitions.js';
+import { devScenario, startSale, stopSale } from './companysale.js';
 import { boardOf, castVote, openVote } from './governance.js';
 import { fileDispute } from './arbitration.js';
 import {
@@ -363,6 +365,7 @@ import {
   moveReserve,
   openFriendsRound,
   repayFounder,
+  backfillFounderLoans,
 } from './founderfinance.js';
 
 export interface CommandContext {
@@ -633,6 +636,7 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
     m.devClockMin = Math.min((m.devClockMin ?? 0) + cmd.minutes, MONTH_MIN - 1);
     return { minute: gameMinute(m, ctx.now) };
   }
+  if (cmd.type === 'company.devScenario') return devScenario(world, cmd.companyId, cmd.scenario);
   if (cmd.type === 'player.anonymize') return anonymize(world, cmd.playerId);
   if (cmd.type === 'system.announce') return announce(world, cmd);
 
@@ -877,6 +881,14 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
             : 'Pivoted. Some customers and staff didn’t come along.',
       };
     }
+    case 'company.sale.start':
+      touch(cmd.companyId);
+      return startSale(world, me, cmd.companyId);
+    case 'company.sale.stop':
+      touch(cmd.companyId);
+      return stopSale(world, me, cmd.companyId);
+    case 'company.merge':
+      return mergeSubsidiary(world, me.id, cmd.companyId);
     case 'company.shutdown': {
       const c = touch(cmd.companyId);
       shutdownCompany(world, c, 'orderly', month);
@@ -1546,8 +1558,12 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
       return repayPersonalLoan(world, me, cmd.loanId, cmd.amount, month);
     case 'company.inject': {
       touch(cmd.companyId);
-      injectCapital(world, me, cmd.companyId, cmd.amount, month);
-      return { message: 'Money moved into the company.' };
+      const loan = injectCapital(world, me, cmd.companyId, cmd.amount, month);
+      return {
+        message: loan
+          ? 'Lent to the company: it owes you this back (a founder loan, no shares).'
+          : 'Money moved into the company.',
+      };
     }
     case 'player.usdOpen':
       return { accountId: openUsdAccount(world, me) };
@@ -2397,11 +2413,14 @@ function announce(world: World, cmd: Extract<Command, { type: 'system.announce' 
   const hadJobs = jobsOn(world);
   const hadInvestor = investorOn(world);
   const hadGames = moreGamesOn(world);
+  const hadFounderExits = founderExitsOn(world);
   sent.push(cmd.id);
   // More games: every open city's bowling alley, skydive centre and heliport open with the note.
   if (!hadGames && moreGamesOn(world))
     for (const [id, m] of Object.entries(world.markets))
       ensureGameVenues(world, id as MarketId, m.month);
+  // Founder exits: money put in without shares (as far as statements show) is a founder loan.
+  if (!hadFounderExits && founderExitsOn(world)) backfillFounderLoans(world);
   // The investor career's credit fix: records lose the living-cost "missed payments".
   if (!hadInvestor && investorOn(world)) repairCreditRecords(world);
   // The jobs rework: every open city's professional employers open with the note.

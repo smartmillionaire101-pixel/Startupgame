@@ -173,6 +173,23 @@ export const DEAL_NEEDS_NOTE = 'release-2026-11-21-deal-needs';
 export const BRANCHES_NOTE = 'release-2026-11-22-branches';
 
 /**
+ * Founder exits (round 7 player feedback from a London founder at Series A:
+ * "I want to sell my business, there's no way to do so", "when I acquire a
+ * company I don't see it", "the company owes me money that I loaned it",
+ * "I was hoping I could sell some secondaries … and valuation sucks").
+ * Round valuations blend revenue multiples with the stage's comparables and
+ * hold up against the last round when the company is growing; a founder can
+ * put the company up for sale and take bids from fictional strategic buyers,
+ * conglomerates and private equity (inbound offers too), negotiate and close;
+ * a company you acquire stays a subsidiary you run (merge it in when you
+ * choose); money put into the company without shares is a founder loan the
+ * company repays (from the bank, a round or an exit); founder secondaries
+ * price off the last round at an explained momentum discount with a cap by
+ * stage. Worlds without this note play exactly as before.
+ */
+export const FOUNDER_EXITS_NOTE = 'release-2026-12-03-founder-exits';
+
+/**
  * Market liquidity (player feedback: "the stock market must have liquidity.
  * AI people should be able to buy shares to avoid companies losing money").
  * AI market makers and investors quote a bid and an ask around a fair value
@@ -201,6 +218,7 @@ export const RELEASES = [
   CUSTOMERS_NOTE,
   DEAL_NEEDS_NOTE,
   BRANCHES_NOTE,
+  FOUNDER_EXITS_NOTE,
   LIQUIDITY_NOTE,
 ] as const;
 
@@ -225,4 +243,5 @@ export const gameplayOn = (w: World): boolean => releaseOn(w, GAMEPLAY_NOTE);
 export const customersOn = (w: World): boolean => releaseOn(w, CUSTOMERS_NOTE);
 export const dealNeedsOn = (w: World): boolean => releaseOn(w, DEAL_NEEDS_NOTE);
 export const branchesOn = (w: World): boolean => releaseOn(w, BRANCHES_NOTE);
+export const founderExitsOn = (w: World): boolean => releaseOn(w, FOUNDER_EXITS_NOTE);
 export const liquidityOn = (w: World): boolean => releaseOn(w, LIQUIDITY_NOTE);

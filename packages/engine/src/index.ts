@@ -149,6 +149,8 @@ export {
   dealNeedsOn,
   BRANCHES_NOTE,
   branchesOn,
+  FOUNDER_EXITS_NOTE,
+  founderExitsOn,
   LIQUIDITY_NOTE,
   liquidityOn,
   RELEASES,

@@ -6,7 +6,13 @@
  * turns on market liquidity (AI market makers and investors quote a bid and
  * an ask around fair value, orders walk the book with the impact shown
  * first, big sales fill in tranches, prices mean-revert to fair value, index
- * money and buybacks support good companies) and, being later, branches you can run (a branch's own customers, its local
+ * money and buybacks support good companies) and, being later, founder exits
+ * (selling your company to fictional strategic buyers, conglomerates and
+ * private equity, with inbound offers and negotiation; companies you acquire
+ * stay subsidiaries you run and can merge; money put in without shares is a
+ * founder loan the company repays, from the bank, a round or a sale; fair
+ * founder secondaries with a cap by stage; and rebalanced, explained round
+ * valuations) and, being later, branches you can run (a branch's own customers, its local
  * marketing budget and staff, leads from its city in Sales, pitching its
  * businesses in person, and "Sell in a second city" counting customers
  * there) and, being later, what customers need the product to do (a lead
@@ -40,12 +46,13 @@ import { LIQUIDITY_NOTE } from '@runway/engine';
 export const RELEASE_NOTE = {
   id: LIQUIDITY_NOTE,
   text:
-    'Update from your feedback: the stock market has liquidity. AI market makers, funds, index ' +
-    'buyers and retail traders now quote a bid and an ask on every listed company: tight for big ' +
-    'companies, wider for small ones. Before you buy or sell, the order screen shows the price ' +
-    'you will get and how far your order moves the price. A very big sale fills part now and ' +
-    'the rest in tranches at the next month ends, so the price doesn’t crash. Prices drift back ' +
-    'toward what each company is worth when there is no news, index money buys every listed ' +
-    'company each month, and profitable companies buy back their shares when they are cheap. ' +
-    'Refresh to get it; your game is saved.',
+    'Update from your feedback. Sell your company: Company → Sell gets bids from big groups, ' +
+    'strategic buyers and private equity; counter or walk away, and strong companies get offers ' +
+    'out of the blue. Companies you acquire stay yours to run (pick them at the top of Company). ' +
+    'Money you put in is now a loan: Money → Finance shows “Repay me”. From Series A you can sell ' +
+    'up to 30% of your shares a year near your last round price, and valuations now weigh growth ' +
+    'and your last round, with the reasons shown. The stock market has buyers: every listed company ' +
+    'has a bid and an ask, and you see the price you get before you trade. At home, hire a designer ' +
+    'to furnish it for you, guests each get their own seat and go home when the visit ends, and ' +
+    'your look shows in the city too. Refresh to get it; your game is saved.',
 } as const;
