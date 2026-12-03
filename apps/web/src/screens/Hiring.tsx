@@ -232,7 +232,7 @@ function AiCofounderSheet({ c, onClose }: { c: CompanyT; onClose: () => void }) 
     if (r) onClose();
   };
   return (
-    <Sheet title={t('Choose an AI co-founder')} onClose={onClose}>
+    <Sheet title={t('Choose an AI co-founder')} tall onClose={onClose}>
       <p className="small muted">
         {t(
           'They join for founder shares, vesting monthly over 4 years after a 1-year cliff, and a small salary. Agreeing terms takes 4h.',

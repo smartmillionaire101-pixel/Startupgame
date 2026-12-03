@@ -66,6 +66,7 @@ import { avatar } from './avatar';
 import { roundTwo } from './round-two';
 import { lifeEvents } from './life-events';
 import { homePhotos } from './home-photos';
+import { homeDesigner } from './home-designer';
 import { hotels } from './hotels';
 import { hotelRoom } from './hotel-room';
 import { arrivalsLive } from './arrivals-live';
@@ -119,7 +120,9 @@ import { pitchMeeting } from './pitch-meeting';
 import { uiR7 } from './ui-r7';
 import { gamesR7 } from './games-r7';
 import { engineTexts } from './engine-texts';
+import { marketLiquidity } from './market-liquidity';
 import { introsR7 } from './intros-r7';
+import { exits, exitsServer } from './exits';
 
 export const FR_PARTS: Record<string, Record<string, string>> = {
   account,
@@ -184,6 +187,7 @@ export const FR_PARTS: Record<string, Record<string, string>> = {
   roundTwo,
   lifeEvents,
   homePhotos,
+  homeDesigner,
   hotels,
   hotelRoom,
   arrivalsLive,
@@ -243,9 +247,12 @@ export const FR_PARTS: Record<string, Record<string, string>> = {
   customers,
   round4,
   branches,
+  exits,
+  exitsServer,
+  marketLiquidity,
 };
 
 export const FR: Record<string, string> = Object.assign({}, ...Object.values(FR_PARTS));
 
 /** The engine's templates, which tx() matches with any names and amounts filled in. */
-export const FR_SERVER: Record<string, string> = { ...engineTexts };
+export const FR_SERVER: Record<string, string> = { ...engineTexts, ...exitsServer };

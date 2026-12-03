@@ -22,6 +22,7 @@ import { money } from '../../format';
 import { t, tx } from '../../i18n';
 import { useView } from '../../store';
 import { avatarLook } from '../art';
+import { useLookVersion } from '../acts/look';
 import type { SceneProps } from '../PlaceScene';
 import { golfAttire } from './attire';
 import Golf2D from './Golf2D';
@@ -135,9 +136,12 @@ function Match(props: Props & { room: MatchRoom }) {
     { name: string; backgroundId: string | null; gender: 'female' | 'male' | null; ai: boolean }
   >;
   const otherName = people[other]?.name ?? room.members.find((m) => m.id === other)?.name ?? '';
+  // Your saved look (the creator, the wardrobe) changes it too.
+  const lookV = useLookVersion();
   const myLook = useMemo(
     () => golfAttire(avatarLook(view.me.background?.id, me, view.me.gender ?? undefined), me),
-    [view.me.background?.id, view.me.gender, me],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lookV: the saved look changed
+    [view.me.background?.id, view.me.gender, me, lookV],
   );
   const otherBg = people[other]?.backgroundId ?? undefined;
   const otherGender = people[other]?.gender ?? null;

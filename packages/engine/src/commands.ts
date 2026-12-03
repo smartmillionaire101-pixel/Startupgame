@@ -241,6 +241,16 @@ export const commandSchema = z.discriminatedUnion('type', [
     revenueModel: z.enum(REVENUE_MODELS).optional(),
   }),
   z.object({ type: z.literal('company.shutdown'), companyId: id }),
+  // Founder exits: sell the company, merge a subsidiary in.
+  z.object({ type: z.literal('company.sale.start'), companyId: id }),
+  z.object({ type: z.literal('company.sale.stop'), companyId: id }),
+  z.object({ type: z.literal('company.merge'), companyId: id }),
+  /** Dev tools only (the server's dev route): a company as a founder would have it at Series A. */
+  z.object({
+    type: z.literal('company.devScenario'),
+    companyId: id,
+    scenario: z.enum(['series-a', 'offer']),
+  }),
   z.object({
     type: z.literal('company.loan'),
     companyId: id,
@@ -1018,6 +1028,36 @@ export const commandSchema = z.discriminatedUnion('type', [
   }),
   /** Have someone over: a contact chat id, a player id, or a `fund:`/`biz:`/`npc:` id in your city. */
   z.object({ type: z.literal('home.invite'), personId: z.string().min(1).max(100) }),
+  /**
+   * Visits end (homeguests.ts): say goodbye to one guest (`personId`), ask
+   * everyone to leave (nothing), or `away`: you went out, they'll see themselves out.
+   */
+  z.object({
+    type: z.literal('home.guests.leave'),
+    personId: z.string().min(1).max(100).optional(),
+    away: z.boolean().optional(),
+  }),
+  /**
+   * The interior designer (designer.ts): a plan for your home in a style and a
+   * budget (`reroll`: another take on it), then accept (bought and placed) or decline.
+   */
+  z.object({
+    type: z.literal('home.designer.propose'),
+    style: z.enum(['modern', 'afro', 'luxury', 'scandi', 'industrial', 'local']),
+    budget: z.enum(['essentials', 'comfort', 'premium', 'luxury']),
+    /** Keep what you have when it's as good (default), or swap it out for resale credit. */
+    keep: z.boolean().optional(),
+    /** The rooms whose floors to do ('0:living'), from the client's plan of your home. */
+    rooms: z
+      .array(z.string().regex(/^[0-3]:[a-z-]{2,20}$/))
+      .max(12)
+      .optional(),
+    /** What the home comes with (slot → tier), so the designer doesn't buy it again. */
+    fitted: z.record(z.string().max(24), z.number().int().min(0).max(3)).optional(),
+    reroll: z.boolean().optional(),
+  }),
+  z.object({ type: z.literal('home.designer.accept') }),
+  z.object({ type: z.literal('home.designer.decline') }),
   /** Food delivered from a food business in the city you're in (price + 15% delivery). */
   z.object({
     type: z.literal('food.order'),
@@ -1584,6 +1624,7 @@ export const SYSTEM_COMMANDS: ReadonlySet<CommandType> = new Set([
   'market.settleBatch',
   'market.data',
   'market.devClock',
+  'company.devScenario',
   'player.anonymize',
   'system.announce',
 ]);

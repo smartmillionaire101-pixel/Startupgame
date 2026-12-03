@@ -27,6 +27,7 @@ import { TECH_CAPITAL_STARTUPS } from './data/tech-capital.js';
 import { applyStarEvent } from './stars.js';
 import { bandSalary, hire } from './staff.js';
 import { valueCompany } from './valuation.js';
+import { founderExitsOn } from './releases.js';
 import { AI_STARTUPS_PER_MARKET, spawnAiStartup } from './world.js';
 import { ensureAngels } from './angels.js';
 import { setHibernation } from './rescue.js';
@@ -152,6 +153,8 @@ export function corporateOffers(world: World, market: MarketId, rng: Rng, month:
   const m = getMarket(world, market);
   for (const c of Object.values(world.companies)) {
     if (c.market !== market || c.status !== 'active') continue;
+    // Founder exits: player-run companies get their offers from the sale process (companysale.ts).
+    if (!c.ai && founderExitsOn(world)) continue;
     const pnl = lastPnl(c);
     if (!pnl || pnl.revenue <= 0 || totalCustomers(c) < 200) continue;
     const p = 0.003 + c.stars.value * 0.0015 + (c.forSale ? 0.2 : 0);

@@ -251,7 +251,7 @@ export function OnlineNowList({
 
 export function OnlineNowSheet({ onClose }: { onClose: () => void }) {
   return (
-    <Sheet title={t('Online now')} onClose={onClose}>
+    <Sheet title={t('Online now')} tall onClose={onClose}>
       <OnlineNowList onLeave={onClose} />
     </Sheet>
   );

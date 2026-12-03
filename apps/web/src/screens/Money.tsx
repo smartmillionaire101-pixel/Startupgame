@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { amountInput, money, parseAmount, teamText, titleCase } from '../format';
 import { locale, t, tx } from '../i18n';
-import { useView, type Company } from '../store';
+import { useCompany, useView, type Company } from '../store';
 import type { PitchFigure } from '@runway/engine';
 import { Button, Card, Empty, Field, Fold, Pill, Sheet, Sparkline, Stat } from '../ui';
 import { BankPicker, DealList, stageLabel } from './common';
 import { ExitOptions, WealthCard } from './Capital';
+import { ExitHistory } from './Sell';
+import { FounderLoanCard } from './FounderLoan';
+import { ValuationDrivers } from './Valuation';
 import { clockOf } from '../city/travel';
 import {
   BalanceSheet,
@@ -87,7 +90,8 @@ export function MoneyScreen() {
     setFocus(f ?? null);
     setTab(to);
   };
-  const c = view.companies.find((x) => x.status === 'active');
+  // Founder exits: the company chosen at the top of Company.
+  const { company: c } = useCompany();
   const myTurn = view.deals.filter((d) => d.yourTurn).length;
   if (!c)
     return (
@@ -123,6 +127,7 @@ export function MoneyScreen() {
       {tab === 'acquire' && <Acquire c={c} />}
       {tab === 'exit' && (
         <>
+          <ExitHistory />
           <WealthCard />
           <ExitOptions />
         </>
@@ -263,6 +268,8 @@ function Raise({
           {t('Compare all ways to fund your company')}
         </Button>
       </div>
+      {/* Founder exits: why the valuation is what it is, and what would raise it. */}
+      <ValuationDrivers c={c} />
       {liveMeeting && <MeetingResume p={liveMeeting} onOpen={() => setMeetingId(liveMeeting.id)} />}
       {openPitch && !openPitch.meeting && <PitchFlow pitchId={openPitch.id} />}
       {scored && <PitchResult p={scored} cur={c.currency} />}
@@ -697,12 +704,12 @@ function CapTable({ c }: { c: Company }) {
         <p className="small muted">
           {t('Preferences can leave founders with far less than the headline price.')}
         </p>
-        <table className="table">
+        <table className="table payout">
           <tbody>
             {c.waterfallPreview.map((l) => (
-              <tr key={l.holderId}>
+              <tr key={l.holderId} className={l.you ? 'is-you' : undefined}>
                 <td>
-                  {l.name}
+                  {l.you ? t('You') : l.name}
                   {l.preference > 0 && !l.converted ? (
                     <span className="small muted"> {t('(preference)')}</span>
                   ) : (
@@ -815,8 +822,9 @@ function Finance({ c }: { c: Company }) {
         <Sparkline values={c.finance.history.map((h) => h.cashEnd)} label={t('Cash over time')} />
       </Card>
       <RunwayExplainer c={c} />
+      <FounderLoanCard c={c} />
       <FounderMoney c={c} />
-      <Inject c={c} />
+      {!c.founderFinance.loansOn && <Inject c={c} />}
       <BalanceSheet c={c} />
       <Card title={t('Debt and receivables')}>
         <p className="small">

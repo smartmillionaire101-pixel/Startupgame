@@ -113,7 +113,9 @@ test('a founder sells a secondary and sees realised vs unrealised wealth', async
   expect(me.me.wealth.shares.private).toBeGreaterThan(0);
   expect(me.me.wealth.liquid).toBe(me.accounts.local.balance);
   await expect(a.locator('[data-wealth="shares"]').first()).not.toHaveText('₦0');
-  await expect(a.getByText('Private: no buyer yet').first()).toBeVisible();
+  // Founder exits: your own company says when a secondary is next possible (one a month),
+  // not "no buyer yet".
+  await expect(a.getByText('Secondary: not this month').first()).toBeVisible();
 });
 
 test('an investor buys shares on the stock market', async ({ page, browser }) => {
@@ -134,7 +136,7 @@ test('an investor buys shares on the stock market', async ({ page, browser }) =>
   await row.click();
   const analysis = phone.locator('[data-analysis]');
   await analysis.getByLabel('Amount to invest').fill('100k');
-  await analysis.getByRole('button', { name: /^Buy at/ }).click();
+  await analysis.getByRole('button', { name: /^Buy (at|[\d,]+ shares at about)/ }).click();
   await expect(p.getByText(/Bought [\d,]+ shares\./)).toBeVisible();
   await expect(analysis.locator('[data-holding]')).toContainText('You hold');
   const view = await state(p);

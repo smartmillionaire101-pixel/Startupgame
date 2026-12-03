@@ -338,3 +338,47 @@ export function useView() {
 
 export type Company = PlayerView['companies'][number];
 export type Deal = PlayerView['deals'][number];
+
+// ---------------------------------------------------------------- the company you're looking at
+
+/**
+ * Founder exits: a founder can run more than one company (a company they
+ * acquired stays a subsidiary). The Company and Money screens show the one
+ * chosen at the top of Company; the choice is remembered on this device.
+ */
+const COMPANY_KEY = 'rw.companyId';
+const companyListeners = new Set<(id: string) => void>();
+
+function savedCompanyId(): string | null {
+  try {
+    return localStorage.getItem(COMPANY_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Pick the company the Company and Money screens show. */
+export function chooseCompany(id: string) {
+  try {
+    localStorage.setItem(COMPANY_KEY, id);
+  } catch {
+    /* storage blocked: the choice lasts for this page */
+  }
+  for (const l of companyListeners) l(id);
+}
+
+/** The company being looked at (the chosen one, else your own first) and every active one. */
+export function useCompany(): { company: Company | undefined; companies: Company[] } {
+  const { view } = useView();
+  const [chosen, setChosen] = useState<string | null>(savedCompanyId);
+  useEffect(() => {
+    companyListeners.add(setChosen);
+    return () => {
+      companyListeners.delete(setChosen);
+    };
+  }, []);
+  const companies = view.companies.filter((c) => c.status === 'active');
+  const company =
+    companies.find((c) => c.id === chosen) ?? companies.find((c) => !c.parentId) ?? companies[0];
+  return { company, companies };
+}

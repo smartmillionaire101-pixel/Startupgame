@@ -322,6 +322,13 @@ export interface Player {
    * more plants, another painting), each placed on its own. Missing = none.
    */
   homeExtras?: HomeExtra[];
+  /**
+   * Who's over at home right now (homeguests.ts, player feedback "the friends
+   * are not leaving my house"): each visit ends at a game minute. Missing = nobody.
+   */
+  homeGuests?: HomeGuest[];
+  /** The interior designer's job (designer.ts): a plan to accept, or the finished job. Missing = none. */
+  designerJob?: DesignerJob;
   /** Wave 5: your car. Missing = none. */
   car?: PlayerCar;
   /** Wave 6: venue buys this month (seeds the "who you meet" roll). Missing = none. */
@@ -366,6 +373,8 @@ export interface Player {
    * gain over cost and the tax paid, in `currency`. Missing = nothing sold yet.
    */
   realised?: { currency: Currency; proceeds: number; gains: number; tax: number };
+  /** Founder exits: companies this player sold (or held when they were sold). Missing = none. */
+  exits?: ExitRecord[];
   /** Founder Journey 5, chapter 7: gifts, a career at a DFI or bank, a second company. */
   allocator?: PlayerAllocator;
   /** Investor career (investor blueprint §2–3): the ladder, invitations, first session. Missing = none. */
@@ -1079,6 +1088,52 @@ export interface HomeExtra {
   paid: number;
 }
 
+/** Someone over at your home (homeguests.ts): `since` and `until` are game minutes (`gameMinute`). */
+export interface HomeGuest {
+  personId: string;
+  name: string;
+  /** A contact kind, or the interior designer at work. */
+  kind: ContactKind | 'designer';
+  since: number;
+  until: number;
+}
+
+/** One line of the interior designer's plan (designer.ts). */
+export interface DesignerLine {
+  slot: string;
+  itemId: string;
+  /** Wood finish (furniture) picked for the style; missing for appliances. */
+  finish?: string;
+  /** 'buy' a new one, 'replace' yours (sold back), or another of a thing ('extra'). */
+  action: 'buy' | 'replace' | 'extra';
+  /** The price quoted (home currency, minor units). */
+  price: number;
+}
+
+/** The interior designer's job: a plan to accept (`proposed`), then the job done (`done`). */
+export interface DesignerJob {
+  style: string;
+  budget: string;
+  /** Another take is another seed. */
+  seed: number;
+  keep: boolean;
+  lines: DesignerLine[];
+  /** Floors per room ('0:living' → finish) and the walls' paint. */
+  floors: Record<string, string>;
+  wall: string | null;
+  /** What the floors and paint cost (finishes you own are free). */
+  finishCost: number;
+  /** What your replaced things sell back for. */
+  credit: number;
+  fee: number;
+  /** Items + finishes + fee − credit. */
+  total: number;
+  /** The designer (a person in your city) and when the proposal was made (game minute). */
+  designer: { id: string; name: string };
+  at: number;
+  status: 'proposed' | 'done';
+}
+
 export interface PlayerCar {
   modelId: string;
   paid: number;
@@ -1552,6 +1607,11 @@ export interface Company {
   ipo?: IpoState;
   /** Founder Journey 5: secondary sales of founders' shares. Missing = none. */
   secondaries?: SecondarySale[];
+  /**
+   * Founder exits: the sale process. `since` while up for sale; when buyers
+   * were last asked for bids, and when one last called unprompted. Missing = never.
+   */
+  sale?: { since?: number; lastBidsMonth?: number; lastInboundMonth?: number };
   /**
    * Founder setup (setup.ts, feedback note): register, fund, plan and lease
    * an office before the company starts spending. Missing = founded the old way.
@@ -2487,6 +2547,9 @@ export interface AcquisitionTerms {
   flags?: string[];
   /** Investment bank advising the buyer; paid a fee on completion. */
   advisorBankId?: Id;
+  /** Founder exits: the fictional acquirer (data/acquirers.ts) and its kind. */
+  acquirerId?: string;
+  acquirerKind?: 'conglomerate' | 'strategic' | 'pe';
 }
 
 /** A bank lends to a person (§8 "Personal loans and credit profiles"). */
@@ -2941,6 +3004,20 @@ export interface ExchangeState {
   bought: { month: number; by: Record<string, number> };
   /** The index fund's fee owed in fractions of a share, by company (paid as whole shares). */
   feeOwed?: Record<Id, number>;
+  /** Market liquidity (liquidity.ts, LIQUIDITY_NOTE): the market makers' state per listing. */
+  liq?: Record<Id, LiquidityState>;
+}
+
+/** The AI market makers' book-keeping for one listing (liquidity.ts). */
+export interface LiquidityState {
+  /** Shares the makers bought from players and still hold (negative: sold to them). */
+  inv: number;
+  /** Money players traded this market month, and last month. */
+  vol: number;
+  lastVol: number;
+  month: number;
+  /** The company's buyback at the last month end (local minor units). */
+  buyback?: number;
 }
 
 /** A limit order, filled at a settlement if the price crosses (Phase 2). */
@@ -2959,6 +3036,11 @@ export interface ShareOrder {
   status: 'open' | 'filled' | 'cancelled' | 'expired';
   fill?: { month: number; price: number; shares: number };
   reason?: string;
+  /**
+   * Market liquidity: the rest of a big sale the market couldn't take at
+   * once, sold in tranches at month ends (`amount` is unused). Missing = a limit order.
+   */
+  block?: { shares: number; sold: number; gross: number; fundId?: Id };
 }
 
 export interface Governor {
@@ -3802,4 +3884,21 @@ export interface StartupApplication {
   /** City lenders that approved too (names). */
   alsoApproved: string[];
   declineReason?: string;
+}
+
+/** A sale this player was paid from (founder exits). */
+export interface ExitRecord {
+  companyId: Id;
+  name: string;
+  buyer: string;
+  month: number;
+  currency: Currency;
+  /** The headline price. */
+  price: number;
+  /** What this player received before tax (shares after preferences), and the tax. */
+  received: number;
+  tax: number;
+  /** Founder loans repaid to this player out of the sale. */
+  loanRepaid: number;
+  founder: boolean;
 }

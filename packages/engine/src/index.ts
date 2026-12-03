@@ -149,8 +149,23 @@ export {
   dealNeedsOn,
   BRANCHES_NOTE,
   branchesOn,
+  FOUNDER_EXITS_NOTE,
+  founderExitsOn,
+  LIQUIDITY_NOTE,
+  liquidityOn,
   RELEASES,
 } from './releases.js';
+// Market liquidity: AI market makers, the book and the fill preview.
+export {
+  LIQUIDITY,
+  bookLevels,
+  capacityOf,
+  fillPlan,
+  sharesForAmount,
+  type Book,
+  type FillPlan,
+  type LiquidityLabel,
+} from './liquidity.js';
 // Bankers: negotiating with shareholders, the licence process, the first session.
 export {
   BANKERS,
@@ -596,3 +611,19 @@ export {
   mandateOffers,
   talkCheck,
 } from './bankwork.js';
+export {
+  AWAY_GRACE_MIN,
+  MAX_HOME_GUESTS,
+  VISIT_MIN,
+  liveHomeGuests,
+  homeMinute,
+} from './homeguests.js';
+export {
+  BUDGETS as DESIGN_BUDGETS,
+  DESIGN_STYLES,
+  EXTRAS_BY_HOME,
+  designPlan,
+  designerOf,
+  type DesignBudgetId,
+  type DesignStyleId,
+} from './designer.js';

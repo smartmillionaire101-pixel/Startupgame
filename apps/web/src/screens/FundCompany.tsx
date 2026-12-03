@@ -654,7 +654,8 @@ export function FounderMoney({ c }: { c: Company }) {
                 )
             : t('The company will owe you this. It can repay you later; it is never revenue.')}
         </p>
-        {owed > 0 && (
+        {/* Founder exits: the loan and "Repay me" have their own card (FounderLoanCard). */}
+        {owed > 0 && !f.loansOn && (
           <>
             <p className="small">
               {t('The company owes you {amount} (founder loan).', { amount: money(owed, cur) })}
