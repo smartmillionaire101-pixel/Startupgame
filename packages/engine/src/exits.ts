@@ -27,7 +27,6 @@ import {
   getMarket,
   getPlayer,
   lastPnl,
-  nextStage,
   notify,
   publish,
 } from './helpers.js';
@@ -52,13 +51,14 @@ import {
   applyFill,
   bookOf,
   fairPrice,
+  listedModelValue,
   fillPlan,
   reversionOf,
   sharesForAmount,
 } from './liquidity.js';
 import { queueBlock } from './exchange.js';
 import { homeFirst, recentNews } from './stocks.js';
-import { monthlyGrowth, valueCompany } from './valuation.js';
+import { monthlyGrowth } from './valuation.js';
 import type { Company, Fund, Id, MarketState, Player, SecondaryOffer, World } from './types.js';
 
 /** Every exit threshold in one place (money in US dollars, converted per city). */
@@ -667,7 +667,8 @@ export function prepareIpo(world: World, me: Player, c: Company) {
 
 /** What the model says the whole company is worth (local minor). */
 function fairValue(world: World, c: Company): number {
-  return Math.max(1, valueCompany(world, c, nextStage(c.lastRound)).value);
+  // A listing's market price is no funding round (liquidity.ts listedModelValue).
+  return listedModelValue(world, c);
 }
 
 /** The bankers' price per share for a listing (before any hint). */

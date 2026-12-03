@@ -215,6 +215,25 @@ describe('market liquidity: prices recover toward fair value', () => {
     expect(closer / ids.length).toBeGreaterThan(0.8);
   });
 
+  it('fair value doesn’t chase the market price (a listing’s price is no funding round)', () => {
+    let w = world();
+    const ids = listedIn(w, 'london').map((c) => c.id);
+    w = settle(w, 'london', 3);
+    for (const id of ids) {
+      const c = w.companies[id]!;
+      if (c.ipo?.status !== 'listed') continue;
+      const before = fairPrice(w, c);
+      // The month end writes the price into the last post-money: double both.
+      const pumped = produce(w, (d) => {
+        const x = d.companies[id]!;
+        x.ipo!.price = x.ipo!.price! * 2;
+        x.capTable.lastPrice = x.ipo!.price;
+        x.capTable.lastPostMoney *= 2;
+      });
+      expect(fairPrice(pumped, pumped.companies[id]!)).toBeCloseTo(before, 6);
+    }
+  });
+
   it('after a sale the market makers lay off their inventory at month end', () => {
     let w = world();
     const c = biggest(w);

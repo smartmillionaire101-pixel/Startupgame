@@ -124,6 +124,23 @@ export function steadyGrowth(c: Company): number {
   return clamp(Math.pow(Math.max(1, now) / then, 1 / n) - 1, -0.1, 0.15);
 }
 
+/**
+ * What the valuation model says a listed company is worth. After the
+ * founder-exits note the model holds a price up at the last round's
+ * post-money × a growth step-up (up to 2.5×); a listed company's "last
+ * round" is rewritten to its market price every month, so the model would
+ * chase the price: fair value ran ahead of every growing listing and pulled
+ * the price after it, month after month (a bubble), and a price knocked down
+ * dragged fair value down with it. The market's own price is no round: the
+ * model values a listing on its revenue and comparables alone.
+ */
+export function listedModelValue(world: World, c: Company): number {
+  const stage = nextStage(c.lastRound);
+  if (c.ipo?.status !== 'listed') return Math.max(1, valueCompany(world, c, stage).value);
+  const noRound = { ...c, capTable: { ...c.capTable, lastPostMoney: 0 } };
+  return Math.max(1, valueCompany(world, noRound, stage).value);
+}
+
 /** Cash in the company less what it owes (never below zero). */
 const netCash = (world: World, c: Company) =>
   Math.max(
@@ -140,7 +157,7 @@ export function fairPrice(world: World, c: Company): number {
   const fd = fullyDiluted(c.capTable);
   if (fd <= 0) return 0;
   const m = getMarket(world, c.market);
-  const model = Math.max(1, valueCompany(world, c, nextStage(c.lastRound)).value);
+  const model = listedModelValue(world, c);
   const { revenue, profit } = yearOf(c);
   const growth = clamp(1 + L.growthWeight * steadyGrowth(c), ...L.growthRange);
   const sales = revenue * m.multiples[c.industry] * m.data.multipleDiscount * m.climate * growth;
