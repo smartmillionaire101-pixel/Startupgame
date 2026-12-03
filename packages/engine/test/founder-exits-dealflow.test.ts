@@ -12,6 +12,7 @@ import { usdToLocal } from '../src/helpers.js';
 import { FOUNDER_EXITS_NOTE } from '../src/releases.js';
 import { STAGE_FLOOR_USD, valueCompany } from '../src/valuation.js';
 import { playerView } from '../src/views.js';
+import { firstFundRecord, suggestFundSize, type FirstFundRecord } from '../src/firstfund.js';
 import type { World } from '../src/types.js';
 import { makeWorld, run, tryRun } from './helpers.js';
 
@@ -104,5 +105,35 @@ describe('deal flow under the founder-exits valuation', () => {
     };
     const r = run(moved, I, offer);
     expect(r.result.status).toBe('accepted');
+  });
+
+  it('sizes a first fund on the first five deals until one marks up (no balance jump from more cheques)', () => {
+    const base: FirstFundRecord = {
+      invested: 7 * 20_000_00,
+      returned: 0,
+      deals: 5,
+      markups: 0,
+      dpi: 0,
+      lessons: 0,
+      lessonsTotal: 20,
+      stars: 1.8,
+      monthCost: 450_000_00,
+      unprovenCap: true,
+    };
+    const size = (r: Partial<FirstFundRecord>) => suggestFundSize({ ...base, ...r }).size;
+    // Two more deals without a markup add a fifth of a deal each, not a full one.
+    expect(size({ deals: 7 })).toBeGreaterThan(size({}));
+    expect(size({ deals: 7 }) / size({})).toBeLessThanOrEqual(1.1);
+    // Without the note every deal counts fully (old worlds size as before).
+    expect(size({ deals: 7, unprovenCap: undefined }) / size({})).toBeGreaterThan(1.25);
+    // A markup unlocks the whole record.
+    expect(size({ deals: 7, markups: 1 })).toBeGreaterThan(size({ deals: 7 }) * 1.25);
+    // The first five deals count fully either way.
+    expect(size({ unprovenCap: undefined })).toBe(size({}));
+  });
+
+  it('flags the record in founder-exits worlds only', () => {
+    const w = investorWorld(1);
+    expect(firstFundRecord(w, w.players[I]!).unprovenCap).toBe(true);
   });
 });
