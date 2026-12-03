@@ -4,6 +4,7 @@
  * (§20 "Running the live game"): survival, revenue, money supply, stars.
  *
  *   npm run sim -- --months 24 --seed 7
+ *   npm run sim -- --months 24 --seed 7 --founder-exits   (compare: --branches)
  */
 import { dispatch } from '../src/dispatch.js';
 import { createWorld } from '../src/world.js';
@@ -13,7 +14,7 @@ import type { Command } from '../src/commands.js';
 import type { World } from '../src/types.js';
 import { LAUNCH_MARKETS } from '../src/data/markets.js';
 import { INVESTOR } from '../src/data/investor.js';
-import { INVESTOR_NOTE } from '../src/releases.js';
+import { BRANCHES_NOTE, FOUNDER_EXITS_NOTE, INVESTOR_NOTE } from '../src/releases.js';
 import { markValue } from '../src/captable.js';
 import { playerView } from '../src/views.js';
 
@@ -25,6 +26,12 @@ const MONTHS = arg('months', 24);
 const SEED = arg('seed', 7);
 /** The investor career is on by default (the current release); `--before-investor` turns it off. */
 const INVESTOR_CAREER = !process.argv.includes('--before-investor');
+/**
+ * `--founder-exits`: the founder-exits release (rebalanced valuations, sales,
+ * secondaries); `--branches`: the release before it, to compare against.
+ */
+const FOUNDER_EXITS = process.argv.includes('--founder-exits');
+const BRANCHES = process.argv.includes('--branches');
 const T0 = Date.UTC(2026, 0, 1, 12);
 const DAY = 86_400_000;
 
@@ -33,6 +40,16 @@ if (INVESTOR_CAREER)
   world = dispatch(
     world,
     { type: 'system.announce', id: INVESTOR_NOTE, text: 'sim' },
+    { actorId: null, now: T0 },
+  ).world;
+if (FOUNDER_EXITS || BRANCHES)
+  world = dispatch(
+    world,
+    {
+      type: 'system.announce',
+      id: FOUNDER_EXITS ? FOUNDER_EXITS_NOTE : BRANCHES_NOTE,
+      text: 'sim',
+    },
     { actorId: null, now: T0 },
   ).world;
 const exec = (actor: string | null, cmd: Command, now = T0) => {

@@ -8,6 +8,7 @@ import { BankPicker, DealList, stageLabel } from './common';
 import { ExitOptions, WealthCard } from './Capital';
 import { ExitHistory } from './Sell';
 import { FounderLoanCard } from './FounderLoan';
+import { ValuationDrivers } from './Valuation';
 import { clockOf } from '../city/travel';
 import {
   BalanceSheet,
@@ -267,6 +268,8 @@ function Raise({
           {t('Compare all ways to fund your company')}
         </Button>
       </div>
+      {/* Founder exits: why the valuation is what it is, and what would raise it. */}
+      <ValuationDrivers c={c} />
       {liveMeeting && <MeetingResume p={liveMeeting} onOpen={() => setMeetingId(liveMeeting.id)} />}
       {openPitch && !openPitch.meeting && <PitchFlow pitchId={openPitch.id} />}
       {scored && <PitchResult p={scored} cur={c.currency} />}
