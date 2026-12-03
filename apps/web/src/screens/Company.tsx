@@ -15,7 +15,8 @@ import {
   titleCase,
 } from '../format';
 import { locale, t, tx } from '../i18n';
-import { useView, type Company as CompanyT } from '../store';
+import { useCompany, useView, type Company as CompanyT } from '../store';
+import { CompanySwitcher, SubsidiaryCard } from './Group';
 import { ExitHistory, SellSection } from './Sell';
 import { Bar, Button, Card, Confirm, Empty, Field, Fold, Pill, Segmented, Sheet } from '../ui';
 import { ExpansionCard } from './Expansion';
@@ -240,7 +241,8 @@ export function CompanyScreen() {
     setTabNow(next);
     setFocus(null);
   };
-  const c = view.companies.find((x) => x.status === 'active');
+  // Founder exits: the company chosen at the top (you may run a subsidiary too).
+  const { company: c } = useCompany();
   if (!c) {
     // A founder sets up the company right here, not under Me (player feedback).
     if (view.me.role !== 'founder')
@@ -301,6 +303,9 @@ export function CompanyScreen() {
         </span>
         <Pill>{c.industryLabel}</Pill>
       </header>
+      {/* Founder exits: the companies you run, and a subsidiary you bought. */}
+      <CompanySwitcher />
+      <SubsidiaryCard c={c} onSell={() => setTab('sell')} />
       {/* A company asleep (hibernating) says so first, with the way to wake it. */}
       <HibernationBanner c={c} />
       {/* Founder setup: the done card hands over to the stage tracker (companies

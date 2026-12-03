@@ -13,7 +13,15 @@ import { bankWorkView } from './bankwork.js';
 import { acceleratorView, hallOfFame } from './institutions.js';
 import { positionStatus, proRataView } from './fundops.js';
 import { barEffects, barsOf } from './lifebars.js';
-import { feedbackOn, gameplayOn, investorOn, lifeBarsOn, placesOn, shopOn } from './releases.js';
+import {
+  feedbackOn,
+  founderExitsOn,
+  gameplayOn,
+  investorOn,
+  lifeBarsOn,
+  placesOn,
+  shopOn,
+} from './releases.js';
 import { homeStyleView } from './homestyle.js';
 import { shopCatalogView } from './catalog.js';
 import { cityPlacesView } from './places.js';
@@ -352,6 +360,17 @@ export function companyDetail(world: World, c: Company, viewerId: Id | null = nu
     })),
     vetoes: c.vetoes.map((h) => world.players[h]?.name ?? world.funds[h]?.name ?? h),
     parentName: c.parentId ? (world.companies[c.parentId]?.name ?? null) : null,
+    /** Founder exits: the owning company, and the companies this one owns (subsidiaries). */
+    parentId: c.parentId ?? null,
+    subsidiaries: Object.values(world.companies)
+      .filter((x) => x.parentId === c.id && x.status === 'active')
+      .map((x) => ({ id: x.id, name: x.name, market: x.market })),
+    /** Founder exits: a subsidiary in the parent's city can be merged in. */
+    canMerge:
+      founderExitsOn(world) &&
+      !!c.parentId &&
+      world.companies[c.parentId]?.status === 'active' &&
+      world.companies[c.parentId]?.market === c.market,
     removedFounders: Object.keys(c.removedFounders),
     bannedFromRaising: c.bannedFromRaising,
     /** Investor career Phase 8: red flags deep diligence finds in company state. */

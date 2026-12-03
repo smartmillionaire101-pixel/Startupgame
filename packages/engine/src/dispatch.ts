@@ -271,7 +271,7 @@ import {
   setBranchBudget,
 } from './branches.js';
 import { enterCompetition, joinJudges, scoreEntry } from './competitions.js';
-import { proposeAcquisition } from './acquisitions.js';
+import { mergeSubsidiary, proposeAcquisition } from './acquisitions.js';
 import { devScenario, startSale, stopSale } from './companysale.js';
 import { boardOf, castVote, openVote } from './governance.js';
 import { fileDispute } from './arbitration.js';
@@ -883,6 +883,8 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
     case 'company.sale.stop':
       touch(cmd.companyId);
       return stopSale(world, me, cmd.companyId);
+    case 'company.merge':
+      return mergeSubsidiary(world, me.id, cmd.companyId);
     case 'company.shutdown': {
       const c = touch(cmd.companyId);
       shutdownCompany(world, c, 'orderly', month);

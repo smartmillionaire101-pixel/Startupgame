@@ -244,6 +244,7 @@ export const commandSchema = z.discriminatedUnion('type', [
   // Founder exits: sell the company, merge a subsidiary in.
   z.object({ type: z.literal('company.sale.start'), companyId: id }),
   z.object({ type: z.literal('company.sale.stop'), companyId: id }),
+  z.object({ type: z.literal('company.merge'), companyId: id }),
   /** Dev tools only (the server's dev route): a company as a founder would have it at Series A. */
   z.object({
     type: z.literal('company.devScenario'),

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { amountInput, money, parseAmount, teamText, titleCase } from '../format';
 import { locale, t, tx } from '../i18n';
-import { useView, type Company } from '../store';
+import { useCompany, useView, type Company } from '../store';
 import type { PitchFigure } from '@runway/engine';
 import { Button, Card, Empty, Field, Fold, Pill, Sheet, Sparkline, Stat } from '../ui';
 import { BankPicker, DealList, stageLabel } from './common';
@@ -88,7 +88,8 @@ export function MoneyScreen() {
     setFocus(f ?? null);
     setTab(to);
   };
-  const c = view.companies.find((x) => x.status === 'active');
+  // Founder exits: the company chosen at the top of Company.
+  const { company: c } = useCompany();
   const myTurn = view.deals.filter((d) => d.yourTurn).length;
   if (!c)
     return (
