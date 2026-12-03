@@ -1456,7 +1456,13 @@ input[type='range'] {
 
 /* The panel ends above the bottom bar, with room after its last row: scrolled
    to the end, the last line ("Interviews left this month") sits clear of the bar. */
+.sheet-head {
+  flex: none;
+}
+/* The body takes the panel's height and scrolls; the header never shrinks. */
 .sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 var(--sp-4) calc(var(--sp-6) + env(safe-area-inset-bottom));
@@ -3284,6 +3290,25 @@ html:not([data-hud-collapsed]) .simple-more {
     opacity: 0;
     pointer-events: none;
     visibility: hidden;
+  }
+  /* Feedback 7 (the "Add a feature" panel on an iPhone): with the nav pill
+     gone, the panel's backdrop stopping --nav-h short of the bottom left a
+     strip of the page (the backlog's ↑ ↓ Hire contractors Remove) showing,
+     undimmed, under the panel. The backdrop and the panel reach the bottom
+     edge; the panel's own padding keeps its last line clear of the home bar. */
+  .sheet-backdrop:not(.phone .sheet-backdrop) {
+    bottom: 0;
+  }
+  .sheet-backdrop:not(.phone .sheet-backdrop) > .sheet {
+    max-height: calc(100dvh - var(--hud-top-h));
+  }
+  /* A list to pick from opens at that full height at once, the list scrolling
+     inside, not at whatever height its content had when it first laid out. */
+  .sheet-backdrop:not(.phone .sheet-backdrop) > .sheet-tall {
+    height: calc(100dvh - var(--hud-top-h));
+  }
+  .phone .sheet-tall {
+    height: 90%;
   }
 }
 
