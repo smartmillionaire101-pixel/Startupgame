@@ -25,6 +25,8 @@ import { walkable, type Grid, type Tile } from './path';
 export interface GuestSpot extends Tile {
   /** On the sofa (sit); else standing. */
   sit: boolean;
+  /** How good a spot it is (lower is better): the sofa first, then nearest the sofa. */
+  rank?: number;
 }
 
 const DIRS = [
@@ -61,7 +63,12 @@ function reachable(g: Grid, from: Tile): Set<string> {
 export function guestSpotList(
   plan: Pick<HomePlan, 'w' | 'h' | 'door' | 'seats' | 'rooms'>,
   grid: Grid,
-  opts: { sofa: boolean; avoid?: ReadonlySet<string> },
+  opts: {
+    sofa: boolean;
+    avoid?: ReadonlySet<string>;
+    /** Where the room gathers (in front of the sofa): standing guests stand near it. */
+    front?: Tile;
+  },
 ): GuestSpot[] {
   const out: GuestSpot[] = [];
   const taken = new Set<string>();
@@ -77,11 +84,11 @@ export function guestSpotList(
     if (taken.has(k)) continue;
     if (!opts.sofa && !reach.has(k)) continue;
     taken.add(k);
-    out.push({ x: s.x, y: s.y, sit: opts.sofa });
+    out.push({ x: s.x, y: s.y, sit: opts.sofa, rank: out.length - 100 });
   }
-  // Free floor, nearest the sofa (or the middle of the home without one).
-  const c = host ?? { x: Math.floor(plan.w / 2), y: Math.floor(plan.h / 2) };
-  const living = roomAt(plan as HomePlan, c.x, c.y);
+  // Free floor, nearest the front of the sofa (or the middle of the home without one).
+  const c = opts.front ?? host ?? { x: Math.floor(plan.w / 2), y: Math.floor(plan.h / 2) };
+  const living = roomAt(plan as HomePlan, (host ?? c).x, (host ?? c).y);
   const inside = (x: number, y: number) =>
     // Not in the doorway: the tile inside the front door stays clear to come in.
     !(Math.abs(x - plan.door.x) + Math.abs(y - plan.door.y) <= 1);
@@ -92,10 +99,25 @@ export function guestSpotList(
       if (taken.has(k) || !reach.has(k) || !inside(x, y)) continue;
       const sameRoom = living && roomAt(plan as HomePlan, x, y) === living ? 0 : 6;
       const use = opts.avoid?.has(k) ? 100 : 0;
-      floor.push({ x, y, sit: false, d: Math.hypot(x - c.x, y - c.y) + sameRoom + use });
+      // Not in a doorway between rooms (the way through stays clear).
+      const here = roomAt(plan as HomePlan, x, y);
+      const doorway = DIRS.some(([dx, dy]) => {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= plan.w || ny >= plan.h) return false;
+        return roomAt(plan as HomePlan, nx, ny) !== here && !grid.walls.has(`${k}|${key(nx, ny)}`);
+      })
+        ? 8
+        : 0;
+      floor.push({
+        x,
+        y,
+        sit: false,
+        d: Math.hypot(x - c.x, y - c.y) + sameRoom + use + doorway,
+      });
     }
   floor.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
-  for (const f of floor) out.push({ x: f.x, y: f.y, sit: false });
+  for (const f of floor) out.push({ x: f.x, y: f.y, sit: false, rank: f.d });
   return out;
 }
 
@@ -113,6 +135,14 @@ export function assignSpots(
   const byKey = new Map(spots.map((s) => [key(s.x, s.y), s]));
   const used = new Set<string>(reserved);
   const out = new Map<string, GuestSpot>();
+  /** A standing spot right next to someone (you, or another guest) is a last resort. */
+  const crowded = (s: GuestSpot) => {
+    if (s.sit) return false;
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++)
+        if ((dx || dy) && used.has(key(s.x + dx, s.y + dy))) return true;
+    return false;
+  };
   // Keep what's still good first, so nobody already seated is moved for a newcomer.
   for (const id of ids) {
     const k = prev.get(id);
@@ -122,7 +152,20 @@ export function assignSpots(
   }
   for (const id of ids) {
     if (out.has(id)) continue;
-    const s = spots.find((x) => !used.has(key(x.x, x.y)));
+    const free = (x: GuestSpot) => !used.has(key(x.x, x.y));
+    // The best free spot, a crowded one counting as a little further off (so
+    // nobody stands right beside someone when there's room nearby, but nobody
+    // is sent to the far corner either).
+    let s: GuestSpot | undefined;
+    let best = Infinity;
+    spots.forEach((x, i) => {
+      if (!free(x)) return;
+      const score = (x.rank ?? i) + (crowded(x) ? 2.5 : 0);
+      if (score < best) {
+        best = score;
+        s = x;
+      }
+    });
     if (!s) continue;
     used.add(key(s.x, s.y));
     out.set(id, s);

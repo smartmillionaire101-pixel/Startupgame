@@ -151,10 +151,12 @@
   color: var(--muted);
   font-size: 0.78rem;
 }
+/* Clear of the room's rail of buttons down the right. */
 .home-preview-bar {
   position: absolute;
   left: 12px;
-  right: 12px;
+  right: 84px;
+  flex-wrap: wrap;
   bottom: calc(84px + env(safe-area-inset-bottom));
   z-index: 3;
   display: flex;
@@ -166,7 +168,13 @@
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
   font-size: 0.85rem;
 }
+/* The bottom bar floats over the room: these sheets end above it. */
+.home-sheet:has(.designer),
+.home-sheet:has(.home-guests-list) {
+  max-height: calc(100% - var(--nav-h, 0px) - 72px);
+  margin-bottom: var(--nav-h, 0px);
+}
 .home-preview-bar > span {
-  flex: 1;
+  flex: 1 1 100%;
   min-width: 0;
 }

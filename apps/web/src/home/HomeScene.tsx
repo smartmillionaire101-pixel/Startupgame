@@ -271,8 +271,11 @@ const isBed = (o: { verbs: readonly unknown[] }) =>
   o.verbs.some((v) => !!v && typeof v === 'object' && 'act' in v && v.act === 'sleep');
 
 const GUEST_BG = ['f-dropout', 'i-first', 'b-wealthy', 'f-corporate', 'i-operator', 'b-fintech'];
-const guestLook = (personId: string) =>
-  avatarLook(GUEST_BG[hash(personId) % GUEST_BG.length], personId);
+const guestLook = (personId: string, gender?: 'female' | 'male' | null) =>
+  // The interior designer comes dressed for work (their own look, not a builder's).
+  personId.startsWith('designer:')
+    ? avatarLook('i-operator', personId, gender)
+    : avatarLook(GUEST_BG[hash(personId) % GUEST_BG.length], personId);
 
 /**
  * Wave 8 §C: a friend's home you're visiting, shown read-only (no acts, no
@@ -596,6 +599,12 @@ export function HomeScene({
     hotel || hostView ? null : clockOf(view),
   );
   const guests: Guest[] = hotel || hostView ? localGuests : homeGuests;
+  const designerGender = view.me.designer?.designer.gender ?? null;
+  /** A guest's look (the designer's matches who they are). */
+  const lookOf = useCallback(
+    (personId: string) => guestLook(personId, designerGender),
+    [designerGender],
+  );
   /** Guests on their way out: they walk to the door, then they're gone. */
   const [leaving, setLeaving] = useState<Guest[]>([]);
   const guestPeople = useRef(new Map<string, Person>());
@@ -841,7 +850,12 @@ export function HomeScene({
     for (const s of Object.values(plan.slots)) avoid.add(key(s.interact.x, s.interact.y));
     for (const s of Object.values(plan.fixtures)) if (s) avoid.add(key(s.interact.x, s.interact.y));
     for (const d of plan.decor) avoid.add(key(d.spot.interact.x, d.spot.interact.y));
-    return guestSpotList(plan, grid, { sofa: owned.has('sofa'), avoid });
+    const front = (plan.slots.sofa ?? plan.fixtures.cushions)?.interact;
+    return guestSpotList(plan, grid, {
+      sofa: owned.has('sofa'),
+      avoid,
+      ...(front ? { front } : {}),
+    });
   }, [plan, grid, owned]);
   /** Tiles a guest can't have: where you are, where you're going, your seat. */
   const mine = useCallback(() => {
@@ -903,14 +917,11 @@ export function HomeScene({
     for (const g of guests) {
       if (map.has(g.personId)) continue;
       if (leavingRef.current.delete(g.personId)) markLeaving(g, false);
-      map.set(
-        g.personId,
-        newPerson(`guest:${g.personId}`, g.name, guestLook(g.personId), plan.door),
-      );
+      map.set(g.personId, newPerson(`guest:${g.personId}`, g.name, lookOf(g.personId), plan.door));
     }
     placeGuests();
     for (const p of map.values()) bump(p);
-  }, [guests, plan, floor, placeGuests, bump, markLeaving]);
+  }, [guests, plan, floor, placeGuests, bump, markLeaving, lookOf]);
   // Someone's visit is over (their time, your goodbye, the designer's job done):
   // they walk out of the front door, and are gone.
   const prevGuests = useRef<Guest[]>(guests);
@@ -1993,7 +2004,7 @@ export function HomeScene({
     ...(floor === 0 ? [...guests, ...leaving] : []).map((g) => ({
       id: `guest:${g.personId}`,
       name: g.name,
-      look: guestLook(g.personId),
+      look: lookOf(g.personId),
       base: plan.door.y + 0.72,
     })),
   ];
@@ -3127,7 +3138,7 @@ export function HomeScene({
             ) : sheet === 'guests' ? (
               <GuestsList
                 guests={guests}
-                look={guestLook}
+                look={lookOf}
                 busy={busy}
                 onBye={(id) => void sayGoodbye(id)}
                 onAll={() => void sayGoodbye()}
@@ -3135,7 +3146,7 @@ export function HomeScene({
             ) : sheet === 'designer' && view.me.designer ? (
               <DesignerSheet
                 designer={view.me.designer}
-                look={guestLook(view.me.designer.designer.id)}
+                look={lookOf(view.me.designer.designer.id)}
                 cur={cur}
                 busy={busy}
                 onPropose={(o) => void proposeDesign(o)}
