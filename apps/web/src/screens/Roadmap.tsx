@@ -391,10 +391,17 @@ export function Roadmap({ c, wanted = null }: { c: CompanyT; wanted?: Wanted | n
       </section>
 
       {adding && (
-        <Sheet title={t('Add a feature')} onClose={() => setAdding(false)}>
+        <Sheet title={t('Add a feature')} tall onClose={() => setAdding(false)}>
           <p className="small muted">
             {t('The cost is paid now for tools and licences. The work is done by your team.')}
           </p>
+          {r.catalogue.length === 0 && (
+            <p className="small" data-rm-catalogue-empty="">
+              {t(
+                'Every feature is already on your roadmap or shipped. A bug bash comes back once it ships.',
+              )}
+            </p>
+          )}
           <ul className="rm-list" aria-label={t('Features you can build')}>
             {r.catalogue.map((f) => (
               <li key={f.featureId} className="rm-project">
