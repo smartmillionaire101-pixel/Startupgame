@@ -155,6 +155,10 @@ describe('the world on a key-value store', () => {
     // and the earlier exits and journey-events switches are on too.
     const w = { announcements: [RELEASE_NOTE.id] } as unknown as World;
     expect(founderExitsOn(w)).toBe(true);
+    // Founder exits came first: its note alone doesn't switch on market liquidity.
+    const exitsOnly = { announcements: [FOUNDER_EXITS_NOTE] } as unknown as World;
+    expect(founderExitsOn(exitsOnly)).toBe(true);
+    expect(liquidityOn(exitsOnly)).toBe(false);
     expect(branchesOn(w)).toBe(true);
     expect(dealNeedsOn(w)).toBe(true);
     expect(customersOn(w)).toBe(true);
