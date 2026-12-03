@@ -15,6 +15,8 @@ import { positionStatus, proRataView } from './fundops.js';
 import { barEffects, barsOf } from './lifebars.js';
 import { feedbackOn, gameplayOn, investorOn, lifeBarsOn, placesOn, shopOn } from './releases.js';
 import { homeStyleView } from './homestyle.js';
+import { homeGuestsView } from './homeguests.js';
+import { designerView } from './designer.js';
 import { shopCatalogView } from './catalog.js';
 import { cityPlacesView } from './places.js';
 import { errandsView } from './errands.js';
@@ -973,6 +975,10 @@ export function playerView(
       shop: shopOn(world) ? shopCatalogView(world, p) : null,
       /** Buy mode (the feedback round; null before): what things do for you, floors and paint. */
       homeStyle: feedbackOn(world) ? homeStyleView(world, p) : null,
+      /** Who's over at home and until when (game minutes); null without the server's clock. */
+      homeGuests: homeGuestsView(world, p, clock?.now),
+      /** The interior designer (null before the feedback round): styles, budgets and the job. */
+      designer: feedbackOn(world) && !p.ai ? designerView(world, p) : null,
       /** "My purchases": your wardrobe (what you can wear, free) and the other things you keep. */
       wardrobe: wardrobeView(world, p),
       garage: (p.garage ?? (p.car ? [p.car] : [])).map((car) => ({

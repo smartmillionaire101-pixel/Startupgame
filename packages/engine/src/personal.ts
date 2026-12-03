@@ -106,6 +106,10 @@ export function settlePerson(world: World, p: Player, month: number) {
       kind: 'warning',
       text: 'You’re burning out. Fewer hours and worse decisions until you rest.',
     });
+  // The month is over: nobody's still over at yours, and a designer's plan
+  // (priced at last month's prices) has gone stale (homeguests.ts, designer.ts).
+  delete p.homeGuests;
+  if (p.designerJob) delete p.designerJob;
   // Wave 7: needs fall each month (mood then shapes next month's hours).
   decayNeeds(world, p, month);
   // The feedback round: what you own at home gives some of it back.
