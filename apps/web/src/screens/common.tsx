@@ -131,8 +131,8 @@ export function DealCard({ deal }: { deal: Deal }) {
           <table className="table">
             <tbody>
               {deal.waterfall.map((l) => (
-                <tr key={l.holderId}>
-                  <td>{l.name}</td>
+                <tr key={l.holderId} className={l.you ? 'is-you' : undefined}>
+                  <td>{l.you ? t('You') : l.name}</td>
                   <td className="num">{money(l.total, cur)}</td>
                 </tr>
               ))}
@@ -176,6 +176,13 @@ export function DealCard({ deal }: { deal: Deal }) {
                   veto: yesNo(terms.vetoOnSale),
                 })}
               </li>
+              {deal.founderLoanRepay > 0 && (
+                <li data-loan-repay="">
+                  {t('Repays {amount} of your founder loan from the round', {
+                    amount: money(deal.founderLoanRepay, cur),
+                  })}
+                </li>
+              )}
               {terms.poolTopUpBps > 0 && (
                 <li>
                   {t('Option pool top-up to {pct}% (pre-money)', { pct: terms.poolTopUpBps / 100 })}

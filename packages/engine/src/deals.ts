@@ -46,7 +46,7 @@ import { contractFlags, startContract } from './marketplace.js';
 import { openVote, requiresVote } from './governance.js';
 import { assertCanLend, playerBankHolderId } from './banks.js';
 import { executePlayerAcquisition } from './acquisitions.js';
-import { exitFounderFinance } from './founderfinance.js';
+import { exitFounderFinance, repayFromRound } from './founderfinance.js';
 import { exitsOn, founderExitsOn } from './releases.js';
 import { recordRealised } from './exits.js';
 
@@ -632,6 +632,8 @@ export function executeDeal(world: World, d: DealCard, by: Id, opts: { approved?
       c.lastRound = t.stage;
       c.lastRaiseMonth = m.month;
       c.raising = false;
+      // Founder exits: part of the new money repays founder loans (shown in the terms).
+      repayFromRound(world, c, t.amount, m.month);
       // Board composition changes with each round (§9).
       if (t.boardSeat && !c.board.includes(holderId)) c.board.push(holderId);
       if (t.vetoOnSale && !c.vetoes.includes(holderId)) c.vetoes.push(holderId);

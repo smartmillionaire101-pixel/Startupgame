@@ -43,7 +43,7 @@ import { salesWithTalk } from './salestalk.js';
 import { interviewsView } from './customer-interviews.js';
 import { founderGuide, founderPlanBase } from './founderguide.js';
 import { hiringView, teamView } from './hiring.js';
-import { founderFinanceView, friendsRoundsView } from './founderfinance.js';
+import { founderFinanceView, friendsRoundsView, roundRepayment } from './founderfinance.js';
 import { exitsView, holderName, namedWaterfall, saleView } from './companysale.js';
 import { livingView } from './living.js';
 import { bowlingOptions, golfMatchOptions, myPlayRoom, playInvites, playView } from './play.js';
@@ -423,6 +423,9 @@ function dealView(world: World, d: DealCard, viewerId: Id) {
     youProposed: mine(d.proposer),
     /** Founder setup: a startup loan application's plan and the bank-side checks. */
     application: applicationView(world, d),
+    /** Founder exits: what an equity round repays of founder loans from its money (0: none). */
+    founderLoanRepay:
+      d.terms.kind === 'investment' && c ? roundRepayment(world, c, d.terms.amount) : 0,
     waterfall:
       d.terms.kind === 'acquisition' && c
         ? waterfall(c.capTable, d.terms.price).map((l) => ({

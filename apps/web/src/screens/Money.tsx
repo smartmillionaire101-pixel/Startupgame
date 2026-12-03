@@ -7,6 +7,7 @@ import { Button, Card, Empty, Field, Fold, Pill, Sheet, Sparkline, Stat } from '
 import { BankPicker, DealList, stageLabel } from './common';
 import { ExitOptions, WealthCard } from './Capital';
 import { ExitHistory } from './Sell';
+import { FounderLoanCard } from './FounderLoan';
 import { clockOf } from '../city/travel';
 import {
   BalanceSheet,
@@ -818,8 +819,9 @@ function Finance({ c }: { c: Company }) {
         <Sparkline values={c.finance.history.map((h) => h.cashEnd)} label={t('Cash over time')} />
       </Card>
       <RunwayExplainer c={c} />
+      <FounderLoanCard c={c} />
       <FounderMoney c={c} />
-      <Inject c={c} />
+      {!c.founderFinance.loansOn && <Inject c={c} />}
       <BalanceSheet c={c} />
       <Card title={t('Debt and receivables')}>
         <p className="small">
