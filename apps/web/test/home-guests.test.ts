@@ -30,10 +30,16 @@ const gridOf = (plan: HomePlan, owned: ReadonlySet<string>): Grid => ({
   walls: wallEdges(plan),
 });
 
-const HOMES = [1, 2, 3, 4, 5].map((tier) => ({
-  tier,
-  plan: floorsFor(tier, homeSpecOf(null, tier))[0]!,
-}));
+const HOMES = [
+  ...[1, 2, 3, 4, 5].map((tier) => ({
+    tier,
+    plan: floorsFor(tier, homeSpecOf(null, tier))[0]!,
+  })),
+  // An owner's studio, the smallest home with the fewest seats.
+  { tier: 1, plan: floorsFor(1, { kind: 'studio', wealth: 0 })[0]! },
+  // A mansion's ground floor (no sofa row of its own in the wing).
+  { tier: 5, plan: floorsFor(5, { kind: 'mansion', wealth: 3 })[0]! },
+];
 
 describe('guests each get a spot of their own', () => {
   for (const { tier, plan } of HOMES)
