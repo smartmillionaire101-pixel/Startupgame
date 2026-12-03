@@ -27,8 +27,8 @@ const overlaps = (a: Box, b: Box) =>
 
 const ROLES = ['Operations', 'Marketing', 'Engineer', 'Sales', 'Support', 'Product', 'Finance'];
 
-/** Hire someone ready now, from the first role with anyone looking, at twice their ask. */
-async function hire(page: Page, equity: number) {
+/** The ready-to-hire card, showing the first role with anyone looking. */
+async function readyToHire(page: Page) {
   const hireCard = page.locator('section.card').filter({
     has: page.getByRole('heading', { name: /^Hire Ready to hire/ }),
   });
@@ -39,7 +39,13 @@ async function hire(page: Page, equity: number) {
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
     if (await offers.count()) break;
   }
-  await offers.first().click();
+  return hireCard;
+}
+
+/** Hire someone ready now at twice their ask. */
+async function hire(page: Page, equity: number) {
+  const hireCard = await readyToHire(page);
+  await hireCard.getByRole('button', { name: 'Offer' }).first().click();
   const sheet = page.getByRole('dialog', { name: /Offer to/ });
   const salary = sheet.getByLabel(/Salary per month/);
   const value = await salary.inputValue();
@@ -120,11 +126,7 @@ test('each person’s Raise sits in their actions row, on screen and clear of th
 
   // The ready-to-hire list's Offer is under each candidate's card too.
   await page.setViewportSize({ width: 390, height: 844 });
-  const cand = page
-    .locator('section.card')
-    .filter({ has: page.getByRole('heading', { name: /^Hire Ready to hire/ }) })
-    .locator('li.team-member')
-    .first();
+  const cand = (await readyToHire(page)).locator('li.team-member').first();
   const offer = cand.getByRole('button', { name: 'Offer' });
   await offer.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const ob = (await offer.boundingBox())!;
