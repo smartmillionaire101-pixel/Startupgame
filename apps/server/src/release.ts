@@ -3,7 +3,10 @@
  * game plays. Bump `id` for each new note; the engine sends each id once.
  *
  * Logging a note is also a switch (see the engine's releases.ts): this one
- * turns on branches you can run (a branch's own customers, its local
+ * turns on market liquidity (AI market makers and investors quote a bid and
+ * an ask around fair value, orders walk the book with the impact shown
+ * first, big sales fill in tranches, prices mean-revert to fair value, index
+ * money and buybacks support good companies) and, being later, branches you can run (a branch's own customers, its local
  * marketing budget and staff, leads from its city in Sales, pitching its
  * businesses in person, and "Sell in a second city" counting customers
  * there) and, being later, what customers need the product to do (a lead
@@ -32,20 +35,17 @@
  * events, Founder Journey 5 (exits) and 4a (decision events and visible
  * rivals) for new worlds.
  */
-import { BRANCHES_NOTE } from '@runway/engine';
+import { LIQUIDITY_NOTE } from '@runway/engine';
 
 export const RELEASE_NOTE = {
-  id: BRANCHES_NOTE,
+  id: LIQUIDITY_NOTE,
   text:
-    'Update from your feedback: branches you can run, and customers who say what they need. ' +
-    'Company → Branches shows each branch with its customers, revenue, costs and profit, and how ' +
-    'to grow it. Give a branch a local marketing budget, hire a local sales rep or a manager, or ' +
-    'close it. Sales now finds leads in your branch cities, with a city filter, and when you are ' +
-    'in that city you can pitch its businesses in person. Branch customers count in your customer ' +
-    'total and show in Customers with their city, and "Sell in a second city" is done once a ' +
-    'branch in another city has customers. A discovery meeting in Sales now shows the features a ' +
-    'customer needs by name, and which of them you already have. A deal lost because the product ' +
-    'doesn’t do what they need names the missing feature, and “Open the Roadmap” takes you ' +
-    'straight to it. On the Company screen, “Do it now” on your stage opens the place to work on ' +
-    'that step. Refresh to get it; your game is saved.',
+    'Update from your feedback: the stock market has liquidity. AI market makers, funds, index ' +
+    'buyers and retail traders now quote a bid and an ask on every listed company: tight for big ' +
+    'companies, wider for small ones. Before you buy or sell, the order screen shows the price ' +
+    'you will get and how far your order moves the price. A very big sale fills part now and ' +
+    'the rest in tranches at the next month ends, so the price doesn’t crash. Prices drift back ' +
+    'toward what each company is worth when there is no news, index money buys every listed ' +
+    'company each month, and profitable companies buy back their shares when they are cheap. ' +
+    'Refresh to get it; your game is saved.',
 } as const;

@@ -149,8 +149,21 @@ export {
   dealNeedsOn,
   BRANCHES_NOTE,
   branchesOn,
+  LIQUIDITY_NOTE,
+  liquidityOn,
   RELEASES,
 } from './releases.js';
+// Market liquidity: AI market makers, the book and the fill preview.
+export {
+  LIQUIDITY,
+  bookLevels,
+  capacityOf,
+  fillPlan,
+  sharesForAmount,
+  type Book,
+  type FillPlan,
+  type LiquidityLabel,
+} from './liquidity.js';
 // Bankers: negotiating with shareholders, the licence process, the first session.
 export {
   BANKERS,
