@@ -80,4 +80,29 @@ describe('deal flow under the founder-exits valuation', () => {
       }
     },
   );
+
+  it('a founder stands by the terms they pitched this month, even after another round moved the model', () => {
+    let w = investorWorld(2);
+    const events = (playerView(w, I)!.market.techEvents ?? [])
+      .filter((x) => x.status === 'on' && x.founderPitches !== false)
+      .sort((a, b) => a.ticket - b.ticket);
+    w = run(w, I, { type: 'techevent.attend', eventId: events[0]!.id }).world;
+    const p = playerView(w, I)!.investorDealFlow!.pitches.find((x) => !x.hot)!;
+    // Another investor's round lands first: the company's last post-money triples.
+    const moved = produce(w, (x) => {
+      x.companies[p.companyId]!.capTable.lastPostMoney = p.pitch.valuation * 3;
+    });
+    const offer = {
+      type: 'invest.propose' as const,
+      companyId: p.companyId,
+      instrument: p.pitch.instrument,
+      amount: Math.min(p.pitch.ask, 2_000_000),
+      valuation: p.pitch.valuation,
+      proRata: true,
+      boardSeat: false,
+      vetoOnSale: false,
+    };
+    const r = run(moved, I, offer);
+    expect(r.result.status).toBe('accepted');
+  });
 });

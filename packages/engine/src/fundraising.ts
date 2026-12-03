@@ -37,7 +37,7 @@ import { monthlyGrowth, valueCompany } from './valuation.js';
 import { rulesFor } from './data/rules.js';
 import { INCORPORATION } from './world.js';
 import { companyRunway } from './company.js';
-import { feedbackOn, gameplayOn, lifeBarsOn } from './releases.js';
+import { feedbackOn, founderExitsOn, gameplayOn, lifeBarsOn } from './releases.js';
 import { TEAM, businessCofounderOf } from './cofounders.js';
 import { introFor, useIntro } from './intros.js';
 import { passWhyText, pitchPassWhy, scorePitch } from './founderguide.js';
@@ -45,6 +45,7 @@ import type {
   Company,
   Fund,
   Id,
+  Player,
   InvestmentTerms,
   Pitch,
   PitchAnswerScore,
@@ -683,6 +684,25 @@ function offerTermSheet(world: World, p: Pitch, fund: Fund, c: Company, score: n
 /** Hot funds in a weak market ask for more protection: 1x normally, 1.5x when the deal is marginal. */
 const m1 = (mood: number, score: number) => (score < 0.5 && mood < 0.9 ? 1.5 : 1);
 
+/**
+ * What an AI founder accepts from an investor: at least 85% of the model
+ * valuation, at most 30% of it as the cheque. Founder exits: a founder who
+ * pitched this investor this month (deal flow) also stands by the terms they
+ * quoted, so an offer at their own pitch is a yes even when the model moved
+ * since (another investor's round in the meantime lifts the stage and the
+ * last post-money).
+ */
+function pitchedLimit(world: World, inv: Player, c: Company, model: number) {
+  const lim = { minValuation: Math.round(model * 0.85), maxAmount: Math.round(model * 0.3) };
+  const pitch = inv.pipeline?.[c.id]?.pitch;
+  if (!founderExitsOn(world) || !pitch || pitch.human) return lim;
+  if (pitch.month !== getMarket(world, c.market).month) return lim;
+  return {
+    minValuation: Math.min(lim.minValuation, pitch.valuation),
+    maxAmount: Math.max(lim.maxAmount, pitch.ask),
+  };
+}
+
 /** Investor player proposes terms to a company (from a pitch, or cold). */
 export function proposeInvestment(
   world: World,
@@ -768,7 +788,7 @@ export function proposeInvestment(
     counterparty: { kind: 'company', id: c.id },
     terms,
     by: inv.id,
-    aiLimit: { minValuation: Math.round(model * 0.85), maxAmount: Math.round(model * 0.3) },
+    aiLimit: pitchedLimit(world, inv, c, model),
   });
   // AI founders answer straight away: accept, meet once, or walk. In a hot round
   // (investor career) they compare every offer at month end instead.
