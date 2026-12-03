@@ -92,7 +92,8 @@ export interface ValuationDrivers {
  *    growth counts more (1 + 12 × monthly growth, 0.5–3.5);
  *  - Series A weighs revenue 60% (B 75%, C 85%) against the stage's
  *    comparables (team, market, product fit), which from Series A count only
- *    up to 2.5× the revenue-based value (or the last post-money);
+ *    up to 2.5× the revenue-based value (or the last post-money, or the
+ *    previous stage's comparables, whichever is more);
  *  - the last round holds the price up: never below last post-money ×
  *    (1 + 10 × growth), 0.6–2.5, so a company growing 5% a month is worth
  *    about 1.5× its last post-money and a shrinking one can still fall.
@@ -157,6 +158,15 @@ export function valueCompany(world: World, c: Company, stage: Stage): ValuationB
   return { arr, multiple, revenueBased, floor, value, fromRevenue };
 }
 
+/** From Series A, a company short of the stage's revenue is priced like the stage before. */
+const PREVIOUS_STAGE: Record<Stage, Stage | null> = {
+  'pre-seed': null,
+  seed: null,
+  'series-a': 'seed',
+  'series-b': 'series-a',
+  'series-c': 'series-b',
+};
+
 function valueCompanyRebalanced(world: World, c: Company, stage: Stage): ValuationBreakdown {
   const m = getMarket(world, c.market);
   const V = VALUATION;
@@ -192,10 +202,16 @@ function valueCompanyRebalanced(world: World, c: Company, stage: Stage): Valuati
   // From Series A, comparables count only as far as the revenue (or the last
   // round) backs them: a company with little revenue isn't a Series B peer.
   const comps = Math.round(comparable * fitFactor * clamp(starFactor, 0.6, 1.4));
-  const floor =
-    stage === 'pre-seed' || stage === 'seed'
-      ? comps
-      : Math.min(comps, Math.max(revenueBased * V.compsCap, lastPostMoney));
+  // ... but never below the stage before's comparables: a company without the
+  // revenue for this stage is still worth what a company at the last stage is
+  // (without this, a pre-revenue company raising a Series A was worth nothing).
+  const prev = PREVIOUS_STAGE[stage];
+  const prevComps = prev
+    ? Math.round(comps * (STAGE_FLOOR_USD[prev] / STAGE_FLOOR_USD[stage]))
+    : comps;
+  const floor = prev
+    ? Math.min(comps, Math.max(revenueBased * V.compsCap, lastPostMoney, prevComps))
+    : comps;
   const weight = V.weight[stage];
   const blend = Math.round(floor * (1 - weight) + revenueBased * weight);
   const troubled = !!c.distress || !!c.hibernation;
