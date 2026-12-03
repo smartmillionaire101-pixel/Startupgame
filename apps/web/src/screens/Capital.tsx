@@ -6,7 +6,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import type { Command, PlayerView } from '@runway/engine';
-import { money, parseAmount, pct } from '../format';
+import { money, moneyCents, parseAmount, pct } from '../format';
 import { t, tx } from '../i18n';
 import { useView } from '../store';
 import { Bar, Button, Card, Empty, Field, ListRow, Pill, Segmented, Stat } from '../ui';
@@ -85,12 +85,32 @@ export function WealthCard({ compact }: { compact?: boolean }) {
                     ? t('You can sell')
                     : x.kind === 'locked'
                       ? t('Locked until month {n}', { n: x.lockedUntil ?? 0 })
-                      : secondary.has(x.companyId)
-                        ? t('Private: sell in Capital → Exit')
-                        : t('Private: no buyer yet')}
+                      : x.secondary
+                        ? x.secondary.blocked
+                          ? t('Secondary: not this month')
+                          : t('Secondary at {price}/share', {
+                              price: moneyCents(x.secondary.price, x.currency),
+                            })
+                        : secondary.has(x.companyId)
+                          ? t('Private: sell in Capital → Exit')
+                          : t('Private: no buyer yet')}
                 </Pill>
               </span>
               <strong>{money(x.value, c)}</strong>
+              {x.secondary && (
+                <span className="small muted wealth-secondary">
+                  {x.secondary.blocked
+                    ? tx(x.secondary.blocked)
+                    : t(
+                        'A secondary fund pays {d} under this price (investors on your cap table may pay more). Up to {cap} of your shares a year: about {value} before tax. Sell in Money → Exit or Company → Sell.',
+                        {
+                          d: bpsText(x.secondary.discountBps),
+                          cap: bpsText(x.secondary.capBps),
+                          value: money(x.secondary.capValue, c),
+                        },
+                      )}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -254,6 +274,17 @@ export function SecondarySale({ e }: { e: ExitOpt }) {
         : s.prices.investor;
   const shares = Math.floor((e.yourShares * bps) / 10_000);
   const gross = Math.round(shares * price);
+  // Founder exits: the discount this buyer takes, and the mark it comes off.
+  const discount =
+    buyer === 'outside'
+      ? s.discountBps.outside
+      : buyer === 'player' || s.investors.find((f) => f.id === fundId)?.playerRun
+        ? s.discountBps.player
+        : s.discountBps.investor;
+  const mark = Math.round(shares * e.lastPrice);
+  const sizes = s.terms
+    ? [500, 1000, 2000, 3000, 4000, 5000].filter((b) => b <= s.maxBpsPerYear)
+    : [250, 500, 1000, 2500];
   const tax = Math.round(gross * s.capitalGainsRate);
   const cmd: Command =
     buyer === 'player'
@@ -282,6 +313,32 @@ export function SecondarySale({ e }: { e: ExitOpt }) {
           { max: bpsText(s.maxBpsPerYear) },
         )}
       </p>
+      {s.terms && (
+        <p className="small" data-secondary-terms="">
+          {t('Buyers pay {price} a share: the last round price {mark} less {d}.', {
+            price: moneyCents(price, cur),
+            mark: moneyCents(e.lastPrice, cur),
+            d: bpsText(discount),
+          })}{' '}
+          {s.terms.momentum === 'hot'
+            ? t('Your company is growing fast, so buyers ask only a small discount.')
+            : s.terms.momentum === 'steady'
+              ? t('Growth is steady: buyers ask a little more discount than for a fast grower.')
+              : t('Revenue is shrinking: buyers ask a bigger discount and take less.')}
+          {s.terms.alongside
+            ? ` ${t('Alongside your round: buyers are at the table, so the discount is smaller.')}`
+            : ''}
+          {s.terms.laterStage ? ` ${t('Later stage: deeper demand for your shares.')}` : ''}
+        </p>
+      )}
+      {s.capWhy && s.terms && (
+        <p className="small muted">
+          {tx(s.capWhy)}{' '}
+          {t('{left} of your shares left to sell in the next 12 months.', {
+            left: bpsText(s.leftBps),
+          })}
+        </p>
+      )}
       {s.blocked ? (
         <p className="small bad">{tx(s.blocked)}</p>
       ) : (
@@ -290,7 +347,7 @@ export function SecondarySale({ e }: { e: ExitOpt }) {
             label={t('How much to sell')}
             value={String(bps)}
             onChange={(v) => setBps(Number(v))}
-            options={[250, 500, 1000, 2500].map((b) => ({
+            options={sizes.map((b) => ({
               value: String(b),
               label: bpsText(b),
               disabled: b > s.leftBps,
@@ -335,6 +392,16 @@ export function SecondarySale({ e }: { e: ExitOpt }) {
           <dl className="cap-terms">
             <dt>{t('Shares')}</dt>
             <dd>{shares.toLocaleString()}</dd>
+            {s.terms && (
+              <>
+                <dt>{t('At the last round price')}</dt>
+                <dd>{money(mark, cur)}</dd>
+                <dt>{t('Discount')}</dt>
+                <dd>
+                  −{money(mark - gross, cur)} ({bpsText(discount)})
+                </dd>
+              </>
+            )}
             <dt>{t('Price')}</dt>
             <dd>{money(gross, cur)}</dd>
             <dt>{t('Capital gains tax')}</dt>

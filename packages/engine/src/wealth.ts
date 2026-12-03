@@ -9,7 +9,14 @@ import { syndicateStake } from './syndicates.js';
 import { propertiesOf, priceOf } from './property.js';
 import { getMarket } from './helpers.js';
 import { valueIn } from './ledger.js';
-import { referencePrice } from './exits.js';
+import {
+  discountBps,
+  referencePrice,
+  secondaryBlocker,
+  secondaryCap,
+  secondaryPrice,
+} from './exits.js';
+import { founderExitsOn } from './releases.js';
 import type { Player, World } from './types.js';
 
 export type ShareKind = 'private' | 'locked' | 'sellable';
@@ -32,6 +39,19 @@ export function wealthView(world: World, p: Player) {
     price: number;
     currency: string;
     lockedUntil: number | null;
+    /**
+     * Founder exits: your own private company's secondary, so the mark and a
+     * sale agree: the price a buyer pays per share (company currency), its
+     * discount to the mark, what the cap lets you sell, and why not if not.
+     */
+    secondary?: {
+      price: number;
+      discountBps: number;
+      capBps: number;
+      /** Selling the whole cap at that price, before tax, in your home currency. */
+      capValue: number;
+      blocked: string | null;
+    };
   }[] = [];
   for (const c of Object.values(world.companies)) {
     if (c.status !== 'active') continue;
@@ -56,6 +76,27 @@ export function wealthView(world: World, p: Player) {
       price: Math.round(price * 100) / 100,
       currency: m.data.currency,
       lockedUntil: kind === 'locked' ? lockedUntil : null,
+      ...(founderExitsOn(world) && !listed && c.founderIds.includes(p.id) && price > 0 && shares > 0
+        ? {
+            secondary: (() => {
+              // The outside secondary fund is always there: the price the card can promise.
+              const sp = secondaryPrice(c, 'outside', world);
+              const cap = secondaryCap(world, c).bps;
+              return {
+                price: Math.round(sp * 100) / 100,
+                discountBps: discountBps(world, c, 'outside'),
+                capBps: cap,
+                capValue: valueIn(
+                  world,
+                  Math.round(((shares * cap) / 10_000) * sp),
+                  m.data.currency,
+                  cur,
+                ),
+                blocked: secondaryBlocker(world, c, p, 100),
+              };
+            })(),
+          }
+        : {}),
     });
   }
   // Investor career: your share of each syndicate you're in, at its mark (private).
