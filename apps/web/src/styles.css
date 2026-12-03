@@ -699,6 +699,14 @@ textarea {
 .list > li:last-child {
   padding-bottom: 0;
 }
+/* Feedback 7: a person's actions (Raise, Let go …) share one row under their
+   card, wrapping on a narrow phone, never standing beside the card. */
+.team-actions {
+  margin-top: var(--sp-2);
+}
+.team-actions > .btn {
+  max-width: 100%;
+}
 
 .item-title {
   font-weight: var(--fw-semibold);
