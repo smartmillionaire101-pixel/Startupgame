@@ -18,6 +18,7 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -50,6 +51,7 @@ import { useView } from '../store';
 import { openPhone, type PhoneOpen } from '../phone/bus';
 import { HudButton, HudRail } from '../ui';
 import { avatarLook, type AvatarLook } from '../city/art';
+import { useLookVersion } from '../city/acts/look';
 import { PersonSprite } from '../city/PersonSprite';
 import { businessesOf, hash } from '../city/contract';
 import { carOf, genderOf, nearest, sellsOf, shopOf, storeForSlot } from '../city/life';
@@ -551,9 +553,15 @@ export function HomeScene({
   );
 
   // ---- People
+  // A look changed on this device (a haircut) redraws you too.
+  useLookVersion();
   const meLook = avatarLook(view.me.background?.id, view.me.id, genderOf(view.me));
   const meStart = { x: plan.door.x, y: plan.door.y - 1 };
   const me = useRef<Person>(newPerson('me', view.me.name, meLook, meStart));
+  // Dressed anew while at home (the wardrobe, the creator): the 3D room reads it each frame.
+  useLayoutEffect(() => {
+    me.current.look = meLook;
+  });
   /** Round 7: the rest under way (held sit or lie) and how to get up from it. */
   const restRef = useRef<{ spot: 'seat' | 'bed'; label: string } | null>(null);
   const getUpRef = useRef<(() => Promise<void>) | null>(null);

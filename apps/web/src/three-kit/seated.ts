@@ -251,17 +251,37 @@ export class SeatedPerson {
   private stand: THREE.Group | null = null;
   private outfitKit: Kit;
   private waiting = true;
+  /**
+   * `own`: this is you (the player), drawn as the rooms draw you: the full
+   * kit (not its far copy, unless the GPU is a software one), our own hair
+   * where the kit has none for your style, and `dress` called once the
+   * person exists (the city fits your hair, hats and glasses on it).
+   */
   constructor(
     private look: SeatLook,
     private seat: Seat,
+    private own: { far?: boolean; dress?: (h: Human) => void } | null = null,
   ) {
-    const outfit = outfitFor(look, { ownHair: false });
+    const outfit = this.outfit();
     this.outfitKit = outfit.kit;
     if (!humansEnabled()) this.useStandIn();
     else
-      void loadKit(outfit.kit, true).then((k) => {
+      void loadKit(outfit.kit, this.far).then((k) => {
         if (!k && !this.human) this.useStandIn();
       });
+  }
+
+  private get far() {
+    return this.own?.far ?? true;
+  }
+
+  private outfit() {
+    return outfitFor(this.look, { ownHair: !!this.own?.dress });
+  }
+
+  /** Who sits here, for tests: the person drawn and what was fitted on their head. */
+  get person(): Human | null {
+    return this.human;
   }
 
   private useStandIn() {
@@ -279,10 +299,10 @@ export class SeatedPerson {
   /** Pose for this frame: `phase` turns a bicycle's pedals, `sway` leans with a bump. */
   update(dt: number, phase = 0, sway = 0) {
     if (!this.human && this.waiting) {
-      const kit = kitNow(this.outfitKit, true);
+      const kit = kitNow(this.outfitKit, this.far);
       if (kit) {
-        const outfit = outfitFor(this.look, { ownHair: false });
-        const h = new Human(kit, outfit);
+        const h = new Human(kit, this.outfit());
+        this.own?.dress?.(h);
         for (const m of h.meshes) {
           m.castShadow = false;
           m.frustumCulled = false;

@@ -17,6 +17,7 @@ import { TILE } from '../home/art';
 import type { HomePlan, Spot } from '../home/layout';
 import { LIFT_STEP } from './placement';
 import { makeCharacter, pose, setHair, type Character, type PoseId } from './character';
+import { refreshModel } from './characterModel';
 import { FIXTURE_MODEL, SLOT_MODEL, facingOf, frameOf } from './catalog';
 import { buildModel, type Model } from './furniture';
 import { Particles, fx } from './fx';
@@ -858,6 +859,8 @@ export default function Home3D(props: Home3DProps): ReactElement | null {
     const stage = stageRef.current;
     if (!stage) return;
     const chars = new Map<string, Character>();
+    /** Each person's look but their hair (a new top or skin from the wardrobe: built again). */
+    const dressed = new Map<string, string>();
     const last = new Map<
       string,
       { x: number; y: number; ry: number; moving: number; hair: string }
@@ -919,6 +922,7 @@ export default function Home3D(props: Home3DProps): ReactElement | null {
         if (!ids.has(id)) {
           stage.scene.remove(c.root);
           chars.delete(id);
+          dressed.delete(id);
           last.delete(id);
           busy = true;
         }
@@ -931,9 +935,19 @@ export default function Home3D(props: Home3DProps): ReactElement | null {
       }
       for (const [n, p] of people.entries()) {
         let c = chars.get(p.id);
+        const { hairStyle: _hs, hair: _h, facialHair: _fh, headwear: _hw, ...clothes } = p.look;
+        const dress = JSON.stringify(clothes);
+        if (c && dressed.get(p.id) !== dress) {
+          // Dressed anew (the wardrobe, the creator) while here: the person is built again.
+          stage.scene.remove(c.root);
+          refreshModel(c);
+          disposeTree(c.root);
+          c = undefined;
+        }
         if (!c) {
           c = makeCharacter(p.look, p.id);
           chars.set(p.id, c);
+          dressed.set(p.id, dress);
           stage.scene.add(c.root);
           busy = true;
         }
@@ -1247,9 +1261,22 @@ export default function Home3D(props: Home3DProps): ReactElement | null {
     const hook = {
       me: () => {
         const c = chars.get('me');
-        return c
-          ? { ...mePose, box: screenBoxOf(c.root, stage.camera), y: c.body.position.y }
-          : null;
+        if (!c) return null;
+        // What you wear here, and the colours drawn (the feedback: the same look as in the city).
+        const colours = new Set<string>();
+        c.root.traverseVisible((o) => {
+          const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+          if ((o as THREE.Mesh).isMesh && m?.color) colours.add(`#${m.color.getHexString()}`);
+        });
+        const { skin, hair, hairStyle, top, bottom } = c.look;
+        return {
+          ...mePose,
+          box: screenBoxOf(c.root, stage.camera),
+          y: c.body.position.y,
+          look: { skin, hair, hairStyle, top, bottom },
+          hairDrawn: (c.hair.userData.style as string | undefined) ?? null,
+          colours: [...colours],
+        };
       },
       objAt: (id: string) => {
         const o = placedRef.current.get(id);

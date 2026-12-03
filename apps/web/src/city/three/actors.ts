@@ -18,6 +18,7 @@ import type { RoadIndex } from './roads';
 import type { Tier } from './scene';
 import { dedupe, KERB, offsetPath, pavementPath, sideOf, type P2 } from './pavement';
 import { RouteLine } from './routeline';
+import { fitHead, makePlayer, playerModelled, type PlayerCharacter } from './player';
 import {
   buildGraph,
   fleetOf,
@@ -31,6 +32,7 @@ import {
 import { softwareGl } from '../../three-kit/quality';
 import { propsNow } from '../../three-kit/props';
 import { SeatedPerson, seatHeight, type Seat } from '../../three-kit/seated';
+import type { Human } from '../../three-kit/humans/kit';
 import {
   CAR_FOR_MODEL,
   ModelFleet,
@@ -216,7 +218,7 @@ function clearGlass(model: THREE.Object3D) {
 export class Actors {
   private look: AvatarLook;
   private marketId: string;
-  private avatar: Character;
+  private avatar: PlayerCharacter;
   private avatarGroup = new THREE.Group();
   private ride: THREE.Group | null = null;
   private pos = { x: 0, y: 0, h: 0, heading: 0 };
@@ -283,7 +285,7 @@ export class Actors {
     this.look = look;
     this.marketId = layout.marketId;
     this.leftHand = LEFT_HAND.has(layout.marketId);
-    this.avatar = makeCharacter(look, { ring: '#f59e0b' });
+    this.avatar = makePlayer(look);
     this.avatarGroup.add(this.avatar.root);
     scene.add(this.avatarGroup);
     scene.add(this.routeLine.mesh);
@@ -840,7 +842,7 @@ export class Actors {
     this.look = look;
     const parent = this.avatar.root.parent;
     this.avatar.dispose();
-    this.avatar = makeCharacter(look, { ring: '#f59e0b' });
+    this.avatar = makePlayer(look);
     parent?.add(this.avatar.root);
     // Riding: you, in your seat, in the new look.
     if (this.rideSpec) this.setRide(this.rideSpec);
@@ -946,8 +948,11 @@ export class Actors {
     // The driver's side: on the left where they drive on the right (+X is the vehicle's left).
     const dside = lhd ? 1 : -1;
     const you = this.look;
+    // You, seated, as the rooms draw you (your hair, hats and glasses; the full kit).
+    const yours = { far: softwareGl(), dress: (h: Human) => void fitHead(h, you) };
     const seat = (look: AvatarLook, s: Seat, x: number, y: number, z: number, scale = 1) => {
-      const p = new SeatedPerson(look, s);
+      const p = new SeatedPerson(look, s, look === you ? yours : null);
+      if (look === you) this.youSeat = p;
       p.root.position.set(x, y - seatHeight(s) * scale, z);
       p.root.scale.setScalar(scale);
       g.add(p.root);
@@ -1090,6 +1095,7 @@ export class Actors {
     this.standing = [];
     this.pedaller = null;
     this.passenger = null;
+    this.youSeat = null;
     const g = this.ride;
     if (g) {
       if (this.rideOwn && this.rideModel) disposeRide(this.rideModel);
@@ -1126,6 +1132,49 @@ export class Actors {
     };
   }
 
+  /**
+   * You as drawn, for tests (the feedback: your look in the city as at home):
+   * the look you wear, whether the CC0 model is drawn yet, the colours of
+   * what shows, and whether your own hair, hats and glasses are on.
+   * Seated in a ride: the person in your seat.
+   */
+  avatarInfo() {
+    const colours = (root: THREE.Object3D) => {
+      const out = new Set<string>();
+      root.updateWorldMatrix(true, true);
+      root.traverseVisible((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if ((o as THREE.Mesh).isMesh && m?.color && o.name !== 'ring')
+          out.add(`#${m.color.getHexString()}`);
+      });
+      return [...out];
+    };
+    const { skin, hair, hairStyle, top, bottom, glasses, headwear } = this.look;
+    const look = { skin, hair, hairStyle, top, bottom, glasses, headwear };
+    const seat = this.youSeat;
+    if (seat) {
+      const h = seat.person;
+      return {
+        look,
+        where: 'seated' as const,
+        model: !!h,
+        colours: h ? colours(h.object) : [],
+        ownHead: !!h?.bones.get('Head')?.getObjectByName('own-head'),
+        kitHair: h?.outfit.modelHair ?? null,
+      };
+    }
+    return {
+      look,
+      where: 'on-foot' as const,
+      model: playerModelled(this.avatar),
+      colours: colours(this.avatar.root),
+      ownHead: !!this.avatar.root.getObjectByName('model-head'),
+      hairDrawn: (this.avatar.person.hair.userData.style as string | undefined) ?? null,
+    };
+  }
+
+  /** You in your seat (a ride), as `avatarInfo` reads it. */
+  private youSeat: SeatedPerson | null = null;
   private rideSpec: VehicleSpec | null = null;
   private rideKind: RideKind | null = null;
   /** The vehicle you're in (its wheels turn as you go); code-built ones are yours to dispose. */
