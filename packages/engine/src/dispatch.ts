@@ -1,3 +1,5 @@
+import { addHomeGuest, clearHomeGuests, guestsLeave } from './homeguests.js';
+import { acceptDesign, declineDesign, proposeDesign } from './designer.js';
 import { shopOrder, type OrderLine } from './basket.js';
 import { livingCommand, orderFurniture, queueDelivery } from './living.js';
 import {
@@ -1811,6 +1813,10 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
       return homeRest(world, me, cmd, ctx.now);
     case 'home.act': {
       const done = homeAct(world, me, cmd.act);
+      // Going to bed ends the day: your guests have gone home (homeguests.ts).
+      const gone = cmd.act === 'sleep' && !!me.homeGuests?.length;
+      if (gone) clearHomeGuests(me);
+      if (gone) Object.assign(done, { guestsLeft: true });
       if (!feedbackOn(world)) return done;
       // The feedback round: what you own makes the act count for more.
       const boost = actBoost(world, me, cmd.act);
@@ -1824,10 +1830,38 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
     }
     case 'home.invite': {
       const done = homeInvite(world, me, cmd.personId);
+      // The visit has an end now (homeguests.ts): bookkeeping, no outcome reads it.
+      addHomeGuest(
+        world,
+        me,
+        { personId: cmd.personId, name: done.guest.name, kind: done.guest.kind },
+        ctx.now,
+      );
       if (!feedbackOn(world)) return done;
       const boost = actBoost(world, me, 'invite');
       return { ...done, boost, needs: needsOf(me), mood: moodOf(me) };
     }
+    case 'home.guests.leave':
+      return guestsLeave(world, me, ctx.now, {
+        ...(cmd.personId ? { personId: cmd.personId } : {}),
+        ...(cmd.away ? { away: true } : {}),
+      });
+    // The interior designer: new commands (the feedback round's buy mode underneath).
+    case 'home.designer.propose':
+      if (!feedbackOn(world)) return fail('command.unknown', 'Unknown command.');
+      return proposeDesign(world, me, ctx.now, {
+        style: cmd.style,
+        budget: cmd.budget,
+        ...(cmd.keep !== undefined ? { keep: cmd.keep } : {}),
+        ...(cmd.rooms ? { rooms: cmd.rooms } : {}),
+        ...(cmd.fitted ? { fitted: cmd.fitted } : {}),
+        ...(cmd.reroll ? { reroll: true } : {}),
+      });
+    case 'home.designer.accept':
+      if (!feedbackOn(world)) return fail('command.unknown', 'Unknown command.');
+      return acceptDesign(world, me, ctx.now);
+    case 'home.designer.decline':
+      return declineDesign(world, me, ctx.now);
     case 'food.order': {
       const before = me.needs?.hunger ?? 70;
       const result = foodOrder(world, me, cmd.businessId, cmd.itemId);
