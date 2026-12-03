@@ -66,6 +66,7 @@ import { avatar } from './avatar';
 import { roundTwo } from './round-two';
 import { lifeEvents } from './life-events';
 import { homePhotos } from './home-photos';
+import { homeDesigner } from './home-designer';
 import { hotels } from './hotels';
 import { hotelRoom } from './hotel-room';
 import { arrivalsLive } from './arrivals-live';
@@ -184,6 +185,7 @@ export const FR_PARTS: Record<string, Record<string, string>> = {
   roundTwo,
   lifeEvents,
   homePhotos,
+  homeDesigner,
   hotels,
   hotelRoom,
   arrivalsLive,

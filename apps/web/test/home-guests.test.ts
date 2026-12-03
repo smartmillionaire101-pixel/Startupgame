@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { DESIGN_STYLES, EXTRAS_BY_HOME, FURNITURE_SLOTS } from '@runway/engine';
+import {
+  blockedTiles,
+  floorsFor,
+  homeSpecOf,
+  key,
+  wallEdges,
+  withBuiltIns,
+  type HomePlan,
+} from '../src/home/layout';
+import { findPath, type Grid } from '../src/home/path';
+import { assignSpots, guestSpotList } from '../src/home/guests';
+import { MOVABLE, extraKey, withPlacements } from '../src/interiors3d/placement';
+
+/**
+ * Player feedback: "When I invite friends over they are sitting on top of
+ * me." Every guest gets a spot of their own, apart from you and from each
+ * other, in every home (the smallest studio too), with 1 to 6 guests; and
+ * when you head for a guest's spot, they move.
+ *
+ * And the interior designer: a fully furnished home (every slot it sells,
+ * plus the extras the plan may add for the size of home) still places
+ * everything with the placement rules and keeps every path clear.
+ */
+const gridOf = (plan: HomePlan, owned: ReadonlySet<string>): Grid => ({
+  w: plan.w,
+  h: plan.h,
+  blocked: blockedTiles(plan, owned),
+  walls: wallEdges(plan),
+});
+
+const HOMES = [1, 2, 3, 4, 5].map((tier) => ({
+  tier,
+  plan: floorsFor(tier, homeSpecOf(null, tier))[0]!,
+}));
+
+describe('guests each get a spot of their own', () => {
+  for (const { tier, plan } of HOMES)
+    for (const sofa of [false, true])
+      it(`tier ${tier} (${plan.kind}), ${sofa ? 'with' : 'without'} a sofa: 1–6 guests, never on you`, () => {
+        const owned = new Set(withBuiltIns(plan, new Map(sofa ? [['sofa', 2]] : [])).keys());
+        const g = gridOf(plan, owned);
+        const avoid = new Set(
+          Object.values(plan.slots).map((s) => key(s.interact.x, s.interact.y)),
+        );
+        const spots = guestSpotList(plan, g, { sofa, avoid });
+        const host = plan.seats[0];
+        // You: on the sofa, or standing in the room's middle.
+        const youAt = [
+          ...(host ? [key(host.x, host.y)] : []),
+          key(Math.floor(plan.w / 2), Math.floor(plan.h / 2)),
+        ];
+        for (const you of youAt)
+          for (let n = 1; n <= 6; n++) {
+            const ids = Array.from({ length: n }, (_, i) => `g${i}`);
+            const got = assignSpots(new Map(), ids, spots, new Set([you]));
+            expect(got.size, `${n} guests`).toBe(n);
+            const tiles = [...got.values()].map((s) => key(s.x, s.y));
+            expect(new Set(tiles).size).toBe(n);
+            expect(tiles).not.toContain(you);
+            if (host) expect(tiles).not.toContain(key(host.x, host.y));
+            expect(tiles).not.toContain(key(plan.door.x, plan.door.y));
+            for (const s of got.values()) {
+              // Standing: on free floor you can walk to from the door.
+              if (!s.sit) expect(findPath(g, plan.door, s), key(s.x, s.y)).not.toBeNull();
+              // Sitting: only on the sofa's seats.
+              if (s.sit) expect(plan.seats.some((x) => x.x === s.x && x.y === s.y)).toBe(true);
+            }
+          }
+      });
+
+  it('a newcomer never takes a seated guest’s spot; someone leaving frees theirs', () => {
+    const { plan } = HOMES[0]!;
+    const owned = new Set(['sofa']);
+    const spots = guestSpotList(plan, gridOf(plan, owned), { sofa: true });
+    const a = assignSpots(new Map(), ['a', 'b'], spots);
+    const prev = new Map([...a].map(([id, s]) => [id, key(s.x, s.y)]));
+    // "a" leaves, "c" comes: "b" stays where they are, "c" doesn't land on "b".
+    prev.delete('a');
+    const b = assignSpots(prev, ['b', 'c'], spots);
+    expect(key(b.get('b')!.x, b.get('b')!.y)).toBe(prev.get('b'));
+    expect(key(b.get('c')!.x, b.get('c')!.y)).not.toBe(prev.get('b'));
+  });
+
+  it('you walk to a guest’s spot: they get another, everyone else stays put', () => {
+    const { plan } = HOMES[1]!;
+    const owned = new Set(['sofa']);
+    const spots = guestSpotList(plan, gridOf(plan, owned), { sofa: true });
+    const first = assignSpots(new Map(), ['a', 'b', 'c'], spots);
+    const prev = new Map([...first].map(([id, s]) => [id, key(s.x, s.y)]));
+    const yours = prev.get('b')!;
+    const next = assignSpots(prev, ['a', 'b', 'c'], spots, new Set([yours]));
+    expect(key(next.get('b')!.x, next.get('b')!.y)).not.toBe(yours);
+    expect(key(next.get('a')!.x, next.get('a')!.y)).toBe(prev.get('a'));
+    expect(key(next.get('c')!.x, next.get('c')!.y)).toBe(prev.get('c'));
+    const all = [...next.values()].map((s) => key(s.x, s.y));
+    expect(new Set(all).size).toBe(3);
+  });
+
+  it('two on a two-seat sofa sit side by side; the rest stand', () => {
+    const { plan } = HOMES[1]!;
+    const two = { ...plan, seats: plan.seats.slice(0, 2) };
+    const owned = new Set(['sofa']);
+    const spots = guestSpotList(two, gridOf(two, owned), { sofa: true });
+    const got = assignSpots(new Map(), ['a', 'b', 'c'], spots);
+    expect([...got.values()].filter((s) => s.sit)).toHaveLength(1);
+    expect([...got.values()].filter((s) => !s.sit)).toHaveLength(2);
+  });
+});
+
+describe('the designer’s fully furnished home still fits', () => {
+  const sold = FURNITURE_SLOTS.filter((s) => !['laptop', 'wifi', 'power', 'gaming'].includes(s));
+  for (const tier of [1, 2, 3, 4, 5])
+    it(`tier ${tier}: every slot it sells, plus up to ${EXTRAS_BY_HOME[tier]} extras, placed with every path clear`, () => {
+      const plan = floorsFor(tier, homeSpecOf(null, tier))[0]!;
+      const owned = new Set(sold.filter((s) => plan.slots[s]));
+      // The extras the plan likes best (decor that stands on the floor or hangs).
+      const likes = [...new Set(Object.values(DESIGN_STYLES).flatMap((x) => x.extras))].filter(
+        (s) => MOVABLE.has(s),
+      );
+      const extras = Array.from({ length: EXTRAS_BY_HOME[tier]! }, (_, i) =>
+        extraKey(likes[i % likes.length]!, `x${i}`),
+      ).filter((k) => (owned as Set<string>).has(k.split('#')[0]!));
+      const out = withPlacements(plan, owned, {}, extras);
+      const all = new Set([...owned, ...extras]);
+      for (const k of extras) expect(out.slots[k], k).toBeDefined();
+      const g = gridOf(out, all);
+      for (const [k, s] of Object.entries(out.slots))
+        if (all.has(k) && !s.wall)
+          expect(findPath(g, out.door, s.interact), `${k} reachable`).not.toBeNull();
+      // Nothing that stands on the floor stands on anything else.
+      const seen = new Map<string, string>();
+      for (const [k, s] of Object.entries(out.slots)) {
+        if (!all.has(k) || s.wall || !s.blocked) continue;
+        for (let x = s.x; x < s.x + s.w; x++)
+          for (let y = s.y; y < s.y + s.h; y++) {
+            const t = key(x, y);
+            expect(seen.get(t), `${k} on ${seen.get(t)} at ${t}`).toBeUndefined();
+            seen.set(t, k);
+          }
+      }
+    });
+});
