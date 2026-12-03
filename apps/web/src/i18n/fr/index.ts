@@ -120,6 +120,7 @@ import { uiR7 } from './ui-r7';
 import { gamesR7 } from './games-r7';
 import { engineTexts } from './engine-texts';
 import { introsR7 } from './intros-r7';
+import { exits, exitsServer } from './exits';
 
 export const FR_PARTS: Record<string, Record<string, string>> = {
   account,
@@ -243,9 +244,11 @@ export const FR_PARTS: Record<string, Record<string, string>> = {
   customers,
   round4,
   branches,
+  exits,
+  exitsServer,
 };
 
 export const FR: Record<string, string> = Object.assign({}, ...Object.values(FR_PARTS));
 
 /** The engine's templates, which tx() matches with any names and amounts filled in. */
-export const FR_SERVER: Record<string, string> = { ...engineTexts };
+export const FR_SERVER: Record<string, string> = { ...engineTexts, ...exitsServer };

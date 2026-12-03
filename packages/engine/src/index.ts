@@ -149,6 +149,8 @@ export {
   dealNeedsOn,
   BRANCHES_NOTE,
   branchesOn,
+  FOUNDER_EXITS_NOTE,
+  founderExitsOn,
   RELEASES,
 } from './releases.js';
 // Bankers: negotiating with shareholders, the licence process, the first session.

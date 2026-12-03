@@ -16,6 +16,7 @@ import {
 } from '../format';
 import { locale, t, tx } from '../i18n';
 import { useView, type Company as CompanyT } from '../store';
+import { ExitHistory, SellSection } from './Sell';
 import { Bar, Button, Card, Confirm, Empty, Field, Fold, Pill, Segmented, Sheet } from '../ui';
 import { ExpansionCard } from './Expansion';
 import { BranchesSection } from './Branches';
@@ -50,7 +51,8 @@ type Tab =
   | 'team'
   | 'suppliers'
   | 'board'
-  | 'rules';
+  | 'rules'
+  | 'sell';
 
 const tabLabel = (tab: Tab) =>
   ({
@@ -63,6 +65,7 @@ const tabLabel = (tab: Tab) =>
     suppliers: t('Suppliers'),
     board: t('Board'),
     rules: t('Rules'),
+    sell: t('Sell'),
   })[tab];
 
 /**
@@ -80,6 +83,7 @@ const TAB_STAGE: Record<Tab, number> = {
   board: stageAt('seed'),
   suppliers: stageAt('growth'),
   branches: stageAt('growth'),
+  sell: stageAt('series-a'),
 };
 const TABS: Tab[] = [
   'product',
@@ -91,6 +95,7 @@ const TABS: Tab[] = [
   'suppliers',
   'board',
   'rules',
+  'sell',
 ];
 
 /** Tabs for the stage a company is at: this stage's first, then earlier ones, then later. */
@@ -244,6 +249,7 @@ export function CompanyScreen() {
     if (view.setupOn)
       return (
         <>
+          <ExitHistory />
           <SetupTracker idea />
           <section className="card" data-company-setup="">
             <h2>{t('1 · Idea & industry')}</h2>
@@ -420,6 +426,7 @@ export function CompanyScreen() {
         {tab === 'suppliers' && <Suppliers c={c} />}
         {tab === 'board' && <Board c={c} />}
         {tab === 'rules' && <Rules c={c} />}
+        {tab === 'sell' && <SellSection c={c} />}
       </ScreenBoundary>
     </>
   );

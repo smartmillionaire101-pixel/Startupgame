@@ -6,6 +6,7 @@ import type { PitchFigure } from '@runway/engine';
 import { Button, Card, Empty, Field, Fold, Pill, Sheet, Sparkline, Stat } from '../ui';
 import { BankPicker, DealList, stageLabel } from './common';
 import { ExitOptions, WealthCard } from './Capital';
+import { ExitHistory } from './Sell';
 import { clockOf } from '../city/travel';
 import {
   BalanceSheet,
@@ -123,6 +124,7 @@ export function MoneyScreen() {
       {tab === 'acquire' && <Acquire c={c} />}
       {tab === 'exit' && (
         <>
+          <ExitHistory />
           <WealthCard />
           <ExitOptions />
         </>
@@ -697,12 +699,12 @@ function CapTable({ c }: { c: Company }) {
         <p className="small muted">
           {t('Preferences can leave founders with far less than the headline price.')}
         </p>
-        <table className="table">
+        <table className="table payout">
           <tbody>
             {c.waterfallPreview.map((l) => (
-              <tr key={l.holderId}>
+              <tr key={l.holderId} className={l.you ? 'is-you' : undefined}>
                 <td>
-                  {l.name}
+                  {l.you ? t('You') : l.name}
                   {l.preference > 0 && !l.converted ? (
                     <span className="small muted"> {t('(preference)')}</span>
                   ) : (

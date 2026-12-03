@@ -22,6 +22,7 @@ import { settleCompany } from './company.js';
 import { updateLenderAppetite } from './capital.js';
 import { settleSegment } from './customers.js';
 import { expireDeals } from './deals.js';
+import { settleSaleOffers } from './companysale.js';
 import { holdDueEvents } from './events.js';
 import { settleEconomy } from './economy.js';
 import { ensureEmployers } from './work.js';
@@ -176,6 +177,8 @@ export function settleMarket(
     settleFundFees(world, f, month);
   }
   corporateOffers(world, marketId, rng, month);
+  // Founder exits: buyers call player companies doing well; for-sale companies draw bids.
+  settleSaleOffers(world, marketId, month);
   // Lenders loosen or tighten with the funding climate (deterministic).
   updateLenderAppetite(m);
 

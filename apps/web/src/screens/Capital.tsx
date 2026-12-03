@@ -237,7 +237,7 @@ function IpoChecklist({ e }: { e: ExitOpt }) {
   );
 }
 
-function SecondarySale({ e }: { e: ExitOpt }) {
+export function SecondarySale({ e }: { e: ExitOpt }) {
   const { view, send } = useView();
   const s = e.secondary;
   const cur = e.currency;
@@ -692,6 +692,9 @@ export function ExitOptions() {
             ) : (
               <p className="small muted">
                 {t('No offers right now. Buyers notice companies that grow.')}
+                {view.companies.find((x) => x.id === e.companyId)?.sale
+                  ? ` ${t('Offers to buy the whole company are in Company → Sell.')}`
+                  : ''}
               </p>
             )}
             <SecondarySale e={e} />

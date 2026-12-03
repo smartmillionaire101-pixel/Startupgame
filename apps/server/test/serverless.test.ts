@@ -16,7 +16,8 @@ import {
   jobsOn,
   dealflowOn,
   placesOn,
-  BRANCHES_NOTE,
+  FOUNDER_EXITS_NOTE,
+  founderExitsOn,
   branchesOn,
   dealNeedsOn,
   customersOn,
@@ -146,10 +147,11 @@ describe('the world on a key-value store', () => {
   });
 
   it('the release note switches on branches you can run, what customers need, customers you can see, round 7 gameplay, the feedback round, bankers, more games, city places, investor deal flow, the investor career, jobs, life bars, exits and decision events, and keeps quizzes on the bank', () => {
-    expect(RELEASE_NOTE.id).toBe(BRANCHES_NOTE);
+    expect(RELEASE_NOTE.id).toBe(FOUNDER_EXITS_NOTE);
     // A new world's first (and only) note is this one: quizzes still use the built-in bank,
     // and the earlier exits and journey-events switches are on too.
     const w = { announcements: [RELEASE_NOTE.id] } as unknown as World;
+    expect(founderExitsOn(w)).toBe(true);
     expect(branchesOn(w)).toBe(true);
     expect(dealNeedsOn(w)).toBe(true);
     expect(customersOn(w)).toBe(true);

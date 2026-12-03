@@ -272,6 +272,7 @@ import {
 } from './branches.js';
 import { enterCompetition, joinJudges, scoreEntry } from './competitions.js';
 import { proposeAcquisition } from './acquisitions.js';
+import { devScenario, startSale, stopSale } from './companysale.js';
 import { boardOf, castVote, openVote } from './governance.js';
 import { fileDispute } from './arbitration.js';
 import {
@@ -631,6 +632,7 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
     m.devClockMin = Math.min((m.devClockMin ?? 0) + cmd.minutes, MONTH_MIN - 1);
     return { minute: gameMinute(m, ctx.now) };
   }
+  if (cmd.type === 'company.devScenario') return devScenario(world, cmd.companyId, cmd.scenario);
   if (cmd.type === 'player.anonymize') return anonymize(world, cmd.playerId);
   if (cmd.type === 'system.announce') return announce(world, cmd);
 
@@ -875,6 +877,12 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
             : 'Pivoted. Some customers and staff didn’t come along.',
       };
     }
+    case 'company.sale.start':
+      touch(cmd.companyId);
+      return startSale(world, me, cmd.companyId);
+    case 'company.sale.stop':
+      touch(cmd.companyId);
+      return stopSale(world, me, cmd.companyId);
     case 'company.shutdown': {
       const c = touch(cmd.companyId);
       shutdownCompany(world, c, 'orderly', month);

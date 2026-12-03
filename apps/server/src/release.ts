@@ -3,7 +3,12 @@
  * game plays. Bump `id` for each new note; the engine sends each id once.
  *
  * Logging a note is also a switch (see the engine's releases.ts): this one
- * turns on branches you can run (a branch's own customers, its local
+ * turns on founder exits (selling your company to fictional strategic
+ * buyers, conglomerates and private equity, with inbound offers and
+ * negotiation; companies you acquire stay subsidiaries you run and can merge;
+ * money put in without shares is a founder loan the company repays, from the
+ * bank, a round or a sale; fair founder secondaries with a cap by stage; and
+ * rebalanced, explained round valuations) and, being later, branches you can run (a branch's own customers, its local
  * marketing budget and staff, leads from its city in Sales, pitching its
  * businesses in person, and "Sell in a second city" counting customers
  * there) and, being later, what customers need the product to do (a lead
@@ -32,20 +37,20 @@
  * events, Founder Journey 5 (exits) and 4a (decision events and visible
  * rivals) for new worlds.
  */
-import { BRANCHES_NOTE } from '@runway/engine';
+import { FOUNDER_EXITS_NOTE } from '@runway/engine';
 
 export const RELEASE_NOTE = {
-  id: BRANCHES_NOTE,
+  id: FOUNDER_EXITS_NOTE,
   text:
-    'Update from your feedback: branches you can run, and customers who say what they need. ' +
-    'Company → Branches shows each branch with its customers, revenue, costs and profit, and how ' +
-    'to grow it. Give a branch a local marketing budget, hire a local sales rep or a manager, or ' +
-    'close it. Sales now finds leads in your branch cities, with a city filter, and when you are ' +
-    'in that city you can pitch its businesses in person. Branch customers count in your customer ' +
-    'total and show in Customers with their city, and "Sell in a second city" is done once a ' +
-    'branch in another city has customers. A discovery meeting in Sales now shows the features a ' +
-    'customer needs by name, and which of them you already have. A deal lost because the product ' +
-    'doesn’t do what they need names the missing feature, and “Open the Roadmap” takes you ' +
-    'straight to it. On the Company screen, “Do it now” on your stage opens the place to work on ' +
-    'that step. Refresh to get it; your game is saved.',
+    'Update from your feedback: you can sell your company, run what you buy, get your loan back ' +
+    'and cash out some shares. Company → Sell puts your company up for sale: strategic buyers, ' +
+    'big groups and private equity bid on its numbers, you can counter or walk away, and the ' +
+    'payout card shows what you get after investors’ preferences. Strong companies also get ' +
+    'offers out of the blue (a phone alert). A company you acquire now stays yours to run: pick ' +
+    'it at the top of Company, or merge it in. Money you put in without shares is now a founder ' +
+    'loan: Money → Finance shows what the company owes you and “Repay me”, and a round or a sale ' +
+    'repays it too. Secondaries price off your last round with a small, explained discount, and ' +
+    'from Series A you can sell up to 30% of your shares a year. Round valuations now weigh ' +
+    'growth, your last round and comparable companies, and Money → Raise shows why your ' +
+    'valuation is what it is and what would raise it. Refresh to get it; your game is saved.',
 } as const;
