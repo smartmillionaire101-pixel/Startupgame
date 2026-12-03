@@ -168,10 +168,12 @@
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
   font-size: 0.85rem;
 }
-/* The bottom bar floats over the room: these sheets end above it. */
+/* The bottom bar floats over the room: these sheets end above it, and start
+   below both rows of the HUD's pills (the time and money, then the goal and
+   the bell), so the designer's name and the sheet's top are never under them. */
 .home-sheet:has(.designer),
 .home-sheet:has(.home-guests-list) {
-  max-height: calc(100% - var(--nav-h, 0px) - 72px);
+  max-height: calc(100% - var(--nav-h, 0px) - var(--hud-scene-top2, 72px) - 8px);
   margin-bottom: var(--nav-h, 0px);
 }
 .home-preview-bar > span {
