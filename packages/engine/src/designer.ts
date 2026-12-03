@@ -74,7 +74,7 @@ interface DesignStyle {
   walls: readonly string[];
   /** The slots this style cares about most (upgraded first, cut last). */
   focus: readonly string[];
-  /** What it likes more of. */
+  /** What it likes more of: small things only (one-tile decor, pictures), so they fit. */
   extras: readonly string[];
   /** A swatch for the style card. */
   swatch: string;
@@ -102,7 +102,7 @@ export const DESIGN_STYLES: Record<Exclude<DesignStyleId, 'local'>, DesignStyle>
     wetFloors: ['tile', 'stone'],
     walls: ['clay', 'sage'],
     focus: ['sofa', 'art', 'rug', 'dining', 'plants', 'lights', 'bed'],
-    extras: ['art', 'rug', 'plants', 'books'],
+    extras: ['art', 'plants', 'books', 'lights'],
     swatch: '#c47a5a',
   },
   luxury: {
@@ -126,7 +126,7 @@ export const DESIGN_STYLES: Record<Exclude<DesignStyleId, 'local'>, DesignStyle>
     wetFloors: ['cream', 'tile'],
     walls: ['white', 'sage'],
     focus: ['bed', 'sofa', 'lights', 'books', 'plants', 'rug'],
-    extras: ['plants', 'lights', 'books', 'rug'],
+    extras: ['plants', 'lights', 'books'],
     swatch: '#c99a66',
   },
   industrial: {

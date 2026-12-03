@@ -391,7 +391,12 @@ function fitted(
     .filter(([k]) => withIt.has(k) && k !== slot)
     .map(([, x]) => x.interact)
     .concat(Object.values(next.fixtures).map((x) => x!.interact));
-  if (!others.every((t) => !!findPath(g, plan.door, t))) return null;
+  // (What was out of reach already, a picture whose front something else
+  // stands in, doesn't stop anything else being placed: before, one such
+  // extra made every later one "not fit", player-bought and designer's alike.)
+  const after = reachFrom(g, plan.door);
+  const before = reachFrom({ ...g, blocked: blockedTiles(plan, withIt) }, plan.door);
+  if (!others.every((t) => after.has(key(t.x, t.y)) || !before.has(key(t.x, t.y)))) return null;
   // …and there's a free tile next to it to use it from (in front, if it can).
   const sides: { x: number; y: number }[] = [s.interact];
   for (let x = s.x; x < s.x + s.w; x++) sides.push({ x, y: s.y + s.h }, { x, y: s.y - 1 });
@@ -408,6 +413,33 @@ function fitted(
   );
   if (!use) return null;
   return { ...placed, interact: use };
+}
+
+/** Every tile you can walk to from `from` (4-way, walls between tiles). */
+function reachFrom(
+  g: { w: number; h: number; blocked: ReadonlySet<string>; walls: ReadonlySet<string> },
+  from: { x: number; y: number },
+): Set<string> {
+  const seen = new Set<string>([key(from.x, from.y)]);
+  const queue = [from];
+  while (queue.length) {
+    const t = queue.pop()!;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const x = t.x + dx;
+      const y = t.y + dy;
+      const k = key(x, y);
+      if (seen.has(k) || x < 0 || y < 0 || x >= g.w || y >= g.h || g.blocked.has(k)) continue;
+      if (g.walls.has(`${key(t.x, t.y)}|${k}`)) continue;
+      seen.add(k);
+      queue.push({ x, y });
+    }
+  }
+  return seen;
 }
 
 /** On a wall: a wall behind it, in the home, not over a window or the door, not on another picture. */
