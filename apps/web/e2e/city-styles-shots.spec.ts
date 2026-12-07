@@ -7,6 +7,8 @@ import { expect, hudMore, letters, playAsGuest, test, type Page } from './fixtur
  * CITY_STYLES_SHOTS=<dir> turns them on (they're skipped otherwise).
  */
 const SHOTS = process.env.CITY_STYLES_SHOTS;
+/** essentials | comfort | premium | luxury (default comfort). */
+const BUDGET = process.env.CITY_STYLES_BUDGET ?? 'comfort';
 test.skip(!SHOTS, 'screenshots only (CITY_STYLES_SHOTS=<dir>)');
 test.use({
   viewport: { width: 390, height: 844 },
@@ -48,6 +50,26 @@ async function founder(page: Page, market: string) {
   expect(status).toBe(200);
 }
 
+/**
+ * The top budgets cost more than a new founder has, so for those the founder
+ * gets there the way a player would: the company reaches Series A and they
+ * sell 20% of their shares in a secondary.
+ */
+async function cashOut(page: Page) {
+  const st = await (await page.request.get('/api/state', { headers: { 'x-runway': '1' } })).json();
+  const companyId = st.view.companies[0].id as string;
+  const sc = await page.request.post('/api/dev/scenario', {
+    headers: { 'x-runway': '1' },
+    data: { companyId, scenario: 'series-a' },
+  });
+  expect(sc.status(), await sc.text()).toBe(200);
+  const r = await page.request.post('/api/commands', {
+    headers: { 'x-runway': '1' },
+    data: { command: { type: 'exit.secondary', companyId, pctBps: 2000, buyerKind: 'fund' } },
+  });
+  expect(r.status(), await r.text()).toBe(200);
+}
+
 async function home3d(page: Page) {
   await page.evaluate(() => {
     localStorage.setItem('runway.mapQuality', '3d');
@@ -78,21 +100,22 @@ for (const market of [
   test(`the city's own style: ${market}`, async ({ page }) => {
     test.setTimeout(300_000);
     await founder(page, market);
+    if (BUDGET === 'premium' || BUDGET === 'luxury') await cashOut(page);
     const scene = await home3d(page);
     await hudMore(scene);
     await scene.getByRole('button', { name: 'Hire a designer' }).click();
     const sheet = scene.getByRole('dialog', { name: 'Interior designer' });
     const card = sheet.locator('[data-designer-style="local"]');
     await card.click();
-    await sheet.locator('[data-designer-budget="comfort"]').click();
+    await sheet.locator(`[data-designer-budget="${BUDGET}"]`).click();
     await card.scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
-    await shot(page, `${market}-1-picker`);
+    await shot(page, `${market}-${BUDGET}-1-picker`);
     await sheet.locator('[data-designer-propose]').click();
     await expect(sheet.locator('[data-designer-step="preview"]')).toBeVisible({ timeout: 15_000 });
     await sheet.locator('[data-designer-step="preview"] [data-designer-accept]').click();
     await expect(sheet).toBeHidden({ timeout: 15_000 });
     // The designer walks about; give the room time to settle.
     await page.waitForTimeout(6000);
-    await shot(page, `${market}-2-result-3d`);
+    await shot(page, `${market}-${BUDGET}-2-result-3d`);
   });
