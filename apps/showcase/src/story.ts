@@ -26,9 +26,26 @@ export const MUSIC = fileURLToPath(new URL('../music/upbeat.m4a', import.meta.ur
 export const FPS = 30;
 const FRAME_MS = 1000 / FPS;
 
-/** A phone screen in 9:16, drawn at 3× for a 1080 × 1920 video. */
-const SCREEN = { width: 360, height: 640 };
-const SCALE = 3;
+/**
+ * The two shapes: `story` is 9:16 (1080 × 1920) for Reels, TikTok and
+ * Shorts; `post` is 4:5 (1080 × 1350), the tallest a feed post or carousel
+ * shows uncropped on Instagram and X. Each is a phone-width screen drawn at a
+ * scale that makes the video 1080 wide.
+ */
+export const FORMATS = {
+  story: { screen: { width: 360, height: 640 }, scale: 3 },
+  post: { screen: { width: 400, height: 500 }, scale: 2.7 },
+} as const;
+export type Format = keyof typeof FORMATS;
+
+/** A part of the recording that becomes its own video (a carousel slide). */
+interface Segment {
+  name: string;
+  from: number;
+  to?: number;
+  /** Only in the joined-up video (e.g. the end card), not a slide of its own. */
+  joinedOnly?: boolean;
+}
 
 const OVERLAY_CSS = `
 #sc-touch{position:fixed;z-index:2147483647;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(40,44,42,.38);border:2.5px solid rgba(255,255,255,.95);box-shadow:0 0 0 1px rgba(0,0,0,.25),0 4px 12px rgba(0,0,0,.3);pointer-events:none;opacity:0;transition:opacity .25s ease,transform .12s ease}
@@ -159,6 +176,7 @@ export class Story {
   /** Where the fingertip is (null until the first tap). */
   private finger: { x: number; y: number } | null = null;
   private framesDir: string;
+  private segments: Segment[] = [];
 
   private constructor(
     readonly page: Page,
@@ -172,13 +190,20 @@ export class Story {
   }
 
   /** Open the game as a character (its session token), ready to record. */
-  static async open(opts: { base: string; token: string; outDir: string; name: string }) {
+  static async open(opts: {
+    base: string;
+    token: string;
+    outDir: string;
+    name: string;
+    format?: Format;
+  }) {
+    const { screen, scale } = FORMATS[opts.format ?? 'story'];
     mkdirSync(opts.outDir, { recursive: true });
     const browser = await chromium.launch({ args: RECORDING_ARGS });
     const context = await browser.newContext({
       baseURL: opts.base,
-      viewport: SCREEN,
-      deviceScaleFactor: SCALE,
+      viewport: screen,
+      deviceScaleFactor: scale,
     });
     // As source text: a bundler's helpers (e.g. __name) don't exist in the page.
     await context.addInitScript({
@@ -364,6 +389,31 @@ export class Story {
     await this.hold(settleMs);
   }
 
+  /**
+   * Start a new slide here (ending the one before). `joinedOnly` parts, like
+   * the end card, go in the joined-up video but aren't slides of their own.
+   */
+  slide(name: string, opts: { joinedOnly?: boolean } = {}) {
+    const last = this.segments.at(-1);
+    if (last && last.to === undefined) last.to = this.frame;
+    this.segments.push({ name, from: this.frame, joinedOnly: opts.joinedOnly });
+  }
+
+  /** Drag across the screen (a pan on the map), smoothly over `ms`. */
+  async drag(from: { x: number; y: number }, to: { x: number; y: number }, ms = 1500) {
+    const mouse = this.page.mouse;
+    await mouse.move(from.x, from.y);
+    await mouse.down();
+    const n = Math.max(1, Math.round(ms / FRAME_MS));
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      await mouse.move(from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e);
+      await this.shoot();
+    }
+    await mouse.up();
+  }
+
   /** The closing card: the game's logo and name, and the invitation to play. */
   async endCard(cta = 'Play free', small = 'AI character · Runway game') {
     await this.page.evaluate(
@@ -387,38 +437,42 @@ export class Story {
     );
   }
 
-  /** Make the clip: the frames at 30 fps, with the music faded in and out under them. */
-  async finish(music = MUSIC): Promise<string> {
-    await this.browser.close();
-    const clip = `${this.name}-clip.mp4`;
-    const seconds = this.now();
-    const fadeOut = Math.max(0, seconds - 2.5).toFixed(2);
+  /** Encode frames [from, to) with music (starting `musicAt` s into the loop) into `file`. */
+  private encode(file: string, from: number, to: number, music: string, musicAt: number) {
+    const seconds = (to - from) / FPS;
+    const fadeOut = Math.max(0, seconds - 1.2).toFixed(2);
     execFileSync('ffmpeg', [
       '-y',
       '-loglevel',
       'error',
       '-framerate',
       String(FPS),
+      '-start_number',
+      String(from),
       '-i',
       join(this.framesDir, '%05d.jpg'),
       '-stream_loop',
       '-1',
+      '-ss',
+      musicAt.toFixed(2),
       '-i',
       music,
       '-filter_complex',
-      `[1:a]afade=t=in:d=1,afade=t=out:st=${fadeOut}:d=2.5,volume=0.8[a]`,
+      `[1:a]afade=t=in:d=0.4,afade=t=out:st=${fadeOut}:d=1.2,volume=0.8[a]`,
       '-map',
       '0:v',
       '-map',
       '[a]',
+      '-frames:v',
+      String(to - from),
       '-t',
       seconds.toFixed(3),
       '-c:v',
       'libx264',
       '-preset',
-      'medium',
+      'slow',
       '-crf',
-      '19',
+      '17',
       '-pix_fmt',
       'yuv420p',
       '-r',
@@ -426,12 +480,35 @@ export class Story {
       '-c:a',
       'aac',
       '-b:a',
-      '160k',
+      '192k',
       '-movflags',
       '+faststart',
-      join(this.outDir, clip),
+      join(this.outDir, file),
     ]);
+  }
+
+  /**
+   * Make the videos. With no slides marked: one clip of the whole recording.
+   * With slides: one video per slide (for a carousel) and the whole recording
+   * joined up (for X), each with the music faded in and out.
+   */
+  async finish(music = MUSIC): Promise<{ joined: string; slides: string[] }> {
+    await this.browser.close();
+    const last = this.segments.at(-1);
+    if (last && last.to === undefined) last.to = this.frame;
+    const joined = `${this.name}-clip.mp4`;
+    this.encode(joined, 0, this.frame, music, 0);
+    const slides: string[] = [];
+    let musicAt = 0;
+    for (const [i, seg] of this.segments.entries()) {
+      if (seg.joinedOnly || seg.to === undefined || seg.to <= seg.from) continue;
+      const file = `${this.name}-slide-${i + 1}-${seg.name}.mp4`;
+      // Each slide picks the music up where the one before left off.
+      this.encode(file, seg.from, seg.to, music, musicAt);
+      musicAt += (seg.to - seg.from) / FPS;
+      slides.push(file);
+    }
     rmSync(this.framesDir, { recursive: true, force: true });
-    return clip;
+    return { joined, slides };
   }
 }
