@@ -63,7 +63,18 @@ async function home3d(page: Page) {
   return scene;
 }
 
-for (const market of ['san-francisco', 'london', 'lagos', 'dubai'])
+for (const market of [
+  'lagos',
+  'nairobi',
+  'accra',
+  'freetown',
+  'kigali',
+  'johannesburg',
+  'cairo',
+  'dubai',
+  'london',
+  'san-francisco',
+])
   test(`the city's own style: ${market}`, async ({ page }) => {
     test.setTimeout(300_000);
     await founder(page, market);
