@@ -106,7 +106,9 @@ export type FloorKind =
   | 'cream'
   // Designer luxury: herringbone parquet and a black marble veined in gold.
   | 'herringbone'
-  | 'marble-dark';
+  | 'marble-dark'
+  // …and the cities' looks: Cairo's geometric zellige.
+  | 'zellige';
 
 /** One texture covers this many metres. */
 export const FLOOR_SCALE: Record<FloorKind, number> = {
@@ -127,6 +129,7 @@ export const FLOOR_SCALE: Record<FloorKind, number> = {
   cream: 2.4,
   herringbone: 1.6,
   'marble-dark': 3,
+  zellige: 1.2,
 };
 
 export function floorTexture(kind: FloorKind, tint?: string): THREE.Texture {
@@ -230,6 +233,55 @@ export function floorTexture(kind: FloorKind, tint?: string): THREE.Texture {
             g.lineTo(x0 + cw - 4, y + ph * 0.55 + slope * dir);
             g.stroke();
           }
+        }
+        break;
+      }
+      case 'zellige': {
+        // Glazed tiles: an eight-point star in each, turquoise, cobalt and white.
+        const n = 4;
+        const c = s / n;
+        g.fillStyle = '#f2ece0';
+        g.fillRect(0, 0, s, s);
+        for (let i = 0; i < n; i++)
+          for (let j = 0; j < n; j++) {
+            const cx = i * c + c / 2;
+            const cy = j * c + c / 2;
+            const star = (rad: number, fill: string) => {
+              g.fillStyle = fill;
+              g.beginPath();
+              for (let q = 0; q < 16; q++) {
+                const a = (q / 16) * Math.PI * 2 + Math.PI / 16;
+                const rr = q % 2 ? rad * 0.62 : rad;
+                g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+              }
+              g.closePath();
+              g.fill();
+            };
+            star(c * 0.5, (i + j) % 2 ? '#1d6f8a' : '#1f3f86');
+            star(c * 0.3, '#2aa3a0');
+            star(c * 0.12, '#f2ece0');
+            // The corners between the stars.
+            g.fillStyle = '#c69a3a';
+            for (const [dx, dy] of [
+              [0, 0],
+              [c, 0],
+              [0, c],
+              [c, c],
+            ] as const) {
+              g.beginPath();
+              g.arc(i * c + dx, j * c + dy, c * 0.09, 0, Math.PI * 2);
+              g.fill();
+            }
+          }
+        g.strokeStyle = 'rgba(80,70,60,0.35)';
+        g.lineWidth = 1;
+        for (let i = 0; i <= n; i++) {
+          g.beginPath();
+          g.moveTo(i * c, 0);
+          g.lineTo(i * c, s);
+          g.moveTo(0, i * c);
+          g.lineTo(s, i * c);
+          g.stroke();
         }
         break;
       }
@@ -392,10 +444,115 @@ export function floorTexture(kind: FloorKind, tint?: string): THREE.Texture {
  * with raised panels and a dado rail, or a veined marble wainscot under the
  * painted wall with a brass rail. Null for a plain paint.
  */
+/** The wall finishes drawn as a texture (the rest are plain paint). */
+export const TEXTURED_WALLS = new Set([
+  'panelled',
+  'wainscot',
+  'limewash',
+  'imigongo',
+  'raw-concrete',
+  'timber',
+]);
+
 export function wallTexture(kind: string, paint: string): THREE.Texture | null {
-  if (kind !== 'panelled' && kind !== 'wainscot') return null;
+  if (!TEXTURED_WALLS.has(kind)) return null;
   return canvasTex(`wall:${kind}:${paint}`, 256, (g, s) => {
     const r = rnd(kind.length * 131);
+    if (kind === 'limewash') {
+      // Lime-washed plaster: soft mottling, a carved timber dado (Lamu).
+      g.fillStyle = '#efe8da';
+      g.fillRect(0, 0, s, s);
+      for (let k = 0; k < 140; k++) {
+        g.fillStyle = `rgba(${r() < 0.5 ? '255,255,250' : '200,188,165'},${0.08 + r() * 0.12})`;
+        g.beginPath();
+        g.arc(r() * s, r() * s, 6 + r() * 22, 0, Math.PI * 2);
+        g.fill();
+      }
+      const top = s * 0.66;
+      g.fillStyle = '#b08a5a';
+      g.fillRect(0, top, s, s - top);
+      g.fillStyle = '#8a6438';
+      for (let x = 8; x < s; x += 32) {
+        g.beginPath();
+        g.arc(x + 8, top + (s - top) / 2, 9, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = '#6e4a26';
+      g.fillRect(0, top - 5, s, 5);
+      return;
+    }
+    if (kind === 'imigongo') {
+      // Imigongo: bold black, white and russet zigzags and diamonds in relief.
+      const band = s / 4;
+      for (let b = 0; b < 4; b++) {
+        const y0 = b * band;
+        g.fillStyle = b % 2 ? '#1c1a18' : '#efe6d6';
+        g.fillRect(0, y0, s, band);
+        g.fillStyle = b % 2 ? '#efe6d6' : '#8f3b1f';
+        const w = s / 4;
+        for (let x = 0; x < s; x += w) {
+          g.beginPath();
+          g.moveTo(x, y0 + band);
+          g.lineTo(x + w / 2, y0 + band * 0.18);
+          g.lineTo(x + w, y0 + band);
+          g.closePath();
+          g.fill();
+        }
+        g.fillStyle = b % 2 ? '#8f3b1f' : '#1c1a18';
+        for (let x = 0; x < s; x += w) {
+          g.beginPath();
+          g.moveTo(x + w / 2, y0 + band * 0.45);
+          g.lineTo(x + w * 0.66, y0 + band * 0.72);
+          g.lineTo(x + w / 2, y0 + band * 0.98);
+          g.lineTo(x + w * 0.34, y0 + band * 0.72);
+          g.closePath();
+          g.fill();
+        }
+      }
+      return;
+    }
+    if (kind === 'raw-concrete') {
+      // Board-formed concrete: plank marks and form-tie holes.
+      g.fillStyle = '#7f7d78';
+      g.fillRect(0, 0, s, s);
+      const plank = s / 8;
+      for (let y = 0; y < s; y += plank) {
+        g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '30,30,30'},${0.06 + r() * 0.1})`;
+        g.fillRect(0, y, s, plank);
+        // The grain of the boards it was cast against.
+        g.strokeStyle = 'rgba(30,30,30,0.12)';
+        for (let q = 0; q < 3; q++) {
+          const yy = y + r() * plank;
+          g.beginPath();
+          g.moveTo(0, yy);
+          g.lineTo(s, yy + (r() - 0.5) * 6);
+          g.stroke();
+        }
+        g.fillStyle = 'rgba(30,30,30,0.35)';
+        g.fillRect(0, y, s, 2);
+      }
+      g.fillStyle = 'rgba(50,50,50,0.45)';
+      for (const x of [s * 0.25, s * 0.75])
+        for (const y of [s * 0.25, s * 0.75]) {
+          g.beginPath();
+          g.arc(x, y, 3, 0, Math.PI * 2);
+          g.fill();
+        }
+      return;
+    }
+    if (kind === 'timber') {
+      // Timber-clad (a Krio board house): wide horizontal boards, painted.
+      const board = s / 7;
+      for (let y = 0, i = 0; y < s; y += board, i++) {
+        g.fillStyle = i % 2 ? '#b98552' : '#b07a48';
+        g.fillRect(0, y, s, board);
+        g.fillStyle = 'rgba(60,30,10,0.35)';
+        g.fillRect(0, y + board - 3, s, 3);
+        g.fillStyle = 'rgba(255,230,190,0.18)';
+        g.fillRect(0, y, s, 2);
+      }
+      return;
+    }
     if (kind === 'panelled') {
       g.fillStyle = '#5e3b22';
       g.fillRect(0, 0, s, s);

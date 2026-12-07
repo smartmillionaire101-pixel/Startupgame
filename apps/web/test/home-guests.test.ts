@@ -11,6 +11,7 @@ import {
   floorsFor,
   homeSpecOf,
   key,
+  roomAt,
   wallEdges,
   withBuiltIns,
   type HomePlan,
@@ -198,4 +199,43 @@ describe('the top budgets’ extra decor still fits', () => {
           }
         }
       });
+});
+
+/**
+ * Designer luxury ("chandeliers land in the hallway and look like they
+ * float"): a Designer-tier chandelier hangs from the ceiling over the dining
+ * table or the living room, never in a hall or the bathroom, blocks no floor
+ * and keeps every path clear; a gallery wall goes on a wall that faces you.
+ */
+describe('chandeliers hang over the room, gallery walls face you', () => {
+  const sold = FURNITURE_SLOTS.filter((s) => !['laptop', 'wifi', 'power', 'gaming'].includes(s));
+  for (const tier of [1, 2, 3, 4, 5])
+    it(`tier ${tier}: the chandelier and two more over the living or dining room, reachable`, () => {
+      const base = floorsFor(tier, homeSpecOf(null, tier))[0]!;
+      const owned = new Set(sold.filter((s) => base.slots[s]));
+      if (!owned.has('lights')) return;
+      const extras = [extraKey('lights', 'a'), extraKey('lights', 'b')];
+      const art = owned.has('art') ? [extraKey('art', 'g')] : [];
+      const plan = {
+        ...base,
+        hanging: ['lights', ...extras],
+        ...(owned.has('art') ? { showcase: ['art', ...art] } : {}),
+      };
+      const out = withPlacements(plan, owned, {}, [...extras, ...art]);
+      const all = new Set([...owned, ...extras, ...art]);
+      const hung = ['lights', ...extras].filter((k) => out.slots[k]);
+      expect(hung.length).toBeGreaterThanOrEqual(1);
+      for (const k of hung) {
+        const s = out.slots[k]!;
+        expect(s.blocked, k).toBe(false);
+        const room = roomAt(out, s.x, s.y);
+        expect(['hall', 'landing', 'bathroom', 'balcony'], `${k} in ${room}`).not.toContain(room);
+      }
+      const g = gridOf(out, all);
+      for (const [k, s] of Object.entries(out.slots))
+        if (all.has(k) && !s.wall)
+          expect(findPath(g, out.door, s.interact), `${k} reachable`).not.toBeNull();
+      // The gallery wall faces the camera (rot 0).
+      if (out.slots.art) expect((out.slots.art as { rot?: number }).rot ?? 0).toBe(0);
+    });
 });

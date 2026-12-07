@@ -444,12 +444,32 @@ export function HomeScene({
     [hotelTier, extras.walls, floor, basePlan, movingWall],
   );
   // A hotel room stays as the hotel laid it out.
-  const plan = useMemo(
+  // Designer luxury: a Designer-tier chandelier (and each extra one) hangs from the ceiling.
+  const hangKey = [
+    ...((tiers.get('lights') ?? 0) >= 4 ? ['lights'] : []),
+    ...extraKeys.filter((k) => slotOf(k) === 'lights' && (extraTiers.get(k) ?? 0) >= 4),
+  ].join(',');
+  // …and a Designer-tier gallery wall goes on a wall you can see.
+  const showKey = [
+    ...((tiers.get('art') ?? 0) >= 4 ? ['art'] : []),
+    ...extraKeys.filter((k) => slotOf(k) === 'art' && (extraTiers.get(k) ?? 0) >= 4),
+  ].join(',');
+  // (Kept the same object while nothing changes: what's drawn and walked keys on it.)
+  const walledPlan = useMemo(() => withDividers(basePlan, dividers), [basePlan, dividers]);
+  const hungPlan = useMemo(
     () =>
-      hotelTier
-        ? basePlan
-        : withPlacements(withDividers(basePlan, dividers), owned, placed, extraKeys),
-    [hotelTier, basePlan, owned, placed, dividers, extraKeys],
+      hangKey || showKey
+        ? {
+            ...walledPlan,
+            ...(hangKey ? { hanging: hangKey.split(',') } : {}),
+            ...(showKey ? { showcase: showKey.split(',') } : {}),
+          }
+        : walledPlan,
+    [walledPlan, hangKey, showKey],
+  );
+  const plan = useMemo(
+    () => (hotelTier ? basePlan : withPlacements(hungPlan, owned, placed, extraKeys)),
+    [hotelTier, basePlan, hungPlan, owned, placed, extraKeys],
   );
   /** What you own here, the extras that found a spot on this floor among it. */
   const ownedHere = useMemo(() => {
@@ -2220,7 +2240,7 @@ export function HomeScene({
         extras.finishes.get(o.slot)
           ? {
               finish:
-                OPTION_GROUPS.woodFinish.options.find((x) => x.id === extras.finishes.get(o.slot!))
+                OPTION_GROUPS.luxeFinish.options.find((x) => x.id === extras.finishes.get(o.slot!))
                   ?.swatch ?? undefined,
             }
           : {}),

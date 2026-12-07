@@ -530,6 +530,27 @@ describe('designer luxury: the full budget on instalments', () => {
 });
 
 describe('designer luxury: the Designer tier, finishes and decor', () => {
+  it('every city has its own luxury palette: a velvet no other city has, and its own walls', () => {
+    const velvet = new Map<string, string>();
+    const looks = new Set<string>();
+    const upholstery = OPTION_GROUPS.luxeFinish.options.map((o) => o.id);
+    for (const [city, st] of Object.entries(CITY_STYLES)) {
+      const l = st.luxe!;
+      for (const v of l.velvets) {
+        expect(upholstery, city).toContain(v);
+        expect(velvet.get(v), `${city} shares ${v}`).toBeUndefined();
+        velvet.set(v, city);
+      }
+      for (const id of l.walls) expect(finishSpec('wall', id), `${city} ${id}`).toBeDefined();
+      for (const id of [...l.floors, ...l.bedFloors])
+        expect(finishSpec('floor', id), `${city} ${id}`).toBeDefined();
+      // No two cities with the same velvet, walls and floors.
+      const key = `${l.velvets[0]}|${l.walls[0]}|${l.floors[0]}`;
+      expect(looks.has(key), city).toBe(false);
+      looks.add(key);
+    }
+  });
+
   const w = produce(freshWorld(), (d) => {
     for (const market of MARKET_IDS)
       d.accounts[d.players[fid(market)]!.accounts.local]!.balance += 50_000_000_00;
@@ -553,7 +574,13 @@ describe('designer luxury: the Designer tier, finishes and decor', () => {
         for (const l of mains)
           expect(furnitureItem(l.itemId)!.tier, `${tag} ${l.slot}`).toBe(topTierOf(l.slot));
         expect(mains.some((l) => l.itemId.endsWith('-4'))).toBe(true);
-        for (const l of mains) if (l.finish) expect(city.luxe!.finishes, tag).toContain(l.finish);
+        // The Designer tier in the city's own velvet, the rest in its wood.
+        for (const l of mains)
+          if (l.finish)
+            expect(
+              l.itemId.endsWith('-4') ? city.luxe!.velvets : city.luxe!.finishes,
+              `${tag} ${l.itemId}`,
+            ).toContain(l.finish);
         expect(city.luxe!.walls, tag).toContain(p.wall);
         const extras = p.lines.filter((l) => l.action === 'extra');
         const home = who(w, id).lifestyleTier;

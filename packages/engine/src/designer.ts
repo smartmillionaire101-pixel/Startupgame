@@ -92,6 +92,11 @@ interface DesignStyle {
  * panelling, a marble wainscot) and the bigger decor it likes more of.
  */
 interface LuxeLook {
+  /**
+   * The Designer tier's upholstery (catalogue luxeFinish ids): each city's
+   * own velvet, wood and trim, so the top budgets look like the place.
+   */
+  velvets: readonly string[];
   finishes: readonly string[];
   floors: readonly string[];
   bedFloors: readonly string[];
@@ -112,6 +117,7 @@ export const DESIGN_STYLES: Record<Exclude<DesignStyleId, 'local'>, DesignStyle>
     extras: ['plants', 'lights'],
     swatch: '#e9e7e2',
     luxe: {
+      velvets: ['white', 'black'],
       finishes: ['black', 'white'],
       floors: ['marble-dark', 'marble'],
       bedFloors: ['herringbone'],
@@ -131,10 +137,11 @@ export const DESIGN_STYLES: Record<Exclude<DesignStyleId, 'local'>, DesignStyle>
     extras: ['art', 'plants', 'books', 'lights'],
     swatch: '#c47a5a',
     luxe: {
-      finishes: ['walnut', 'green'],
+      velvets: ['walnut', 'gold'],
+      finishes: ['walnut'],
       floors: ['herringbone', 'parquet-dark'],
       bedFloors: ['herringbone'],
-      walls: ['oxblood', 'panelled'],
+      walls: ['clay', 'panelled'],
       extras: ['art', 'plants', 'rug', 'lights', 'books'],
     },
   },
@@ -150,10 +157,11 @@ export const DESIGN_STYLES: Record<Exclude<DesignStyleId, 'local'>, DesignStyle>
     extras: ['art', 'lights', 'plants', 'sound'],
     swatch: '#1f6e52',
     luxe: {
-      finishes: ['green', 'walnut'],
+      velvets: ['emerald', 'navy'],
+      finishes: ['walnut'],
       floors: ['marble-dark', 'marble'],
       bedFloors: ['herringbone', 'carpet'],
-      walls: ['emerald', 'wainscot'],
+      walls: ['wainscot', 'emerald'],
       extras: ['art', 'lights', 'plants', 'rug', 'sound'],
     },
   },
@@ -169,10 +177,11 @@ export const DESIGN_STYLES: Record<Exclude<DesignStyleId, 'local'>, DesignStyle>
     extras: ['plants', 'lights', 'books'],
     swatch: '#c99a66',
     luxe: {
+      velvets: ['oak', 'sage'],
       finishes: ['oak', 'white'],
       floors: ['herringbone'],
       bedFloors: ['herringbone', 'carpet'],
-      walls: ['wainscot', 'sage'],
+      walls: ['wainscot', 'limewash'],
       extras: ['plants', 'lights', 'books', 'rug'],
     },
   },
@@ -188,10 +197,11 @@ export const DESIGN_STYLES: Record<Exclude<DesignStyleId, 'local'>, DesignStyle>
     extras: ['lights', 'sound', 'books'],
     swatch: '#3b3d40',
     luxe: {
-      finishes: ['black', 'walnut'],
-      floors: ['marble-dark', 'concrete'],
+      velvets: ['charcoal', 'black'],
+      finishes: ['black'],
+      floors: ['concrete', 'marble-dark'],
       bedFloors: ['herringbone'],
-      walls: ['panelled', 'charcoal'],
+      walls: ['raw-concrete', 'charcoal'],
       extras: ['lights', 'sound', 'books', 'art'],
     },
   },
@@ -218,10 +228,11 @@ export const CITY_STYLES: Record<MarketId, DesignStyle> = {
     extras: ['art', 'lights', 'sound', 'plants'],
     swatch: '#a0522d',
     luxe: {
-      finishes: ['green', 'walnut'],
-      floors: ['marble-dark', 'marble'],
+      velvets: ['emerald'],
+      finishes: ['walnut', 'green'],
+      floors: ['marble-dark'],
       bedFloors: ['herringbone'],
-      walls: ['oxblood', 'emerald'],
+      walls: ['emerald', 'oxblood'],
       extras: ['art', 'lights', 'plants', 'sound', 'rug'],
     },
   },
@@ -238,10 +249,11 @@ export const CITY_STYLES: Record<MarketId, DesignStyle> = {
     extras: ['plants', 'books', 'art'],
     swatch: '#2f8f83',
     luxe: {
-      finishes: ['walnut', 'oak'],
-      floors: ['stone', 'herringbone'],
-      bedFloors: ['herringbone'],
-      walls: ['wainscot', 'white'],
+      velvets: ['ocean'],
+      finishes: ['oak', 'white'],
+      floors: ['stone'],
+      bedFloors: ['oak'],
+      walls: ['limewash'],
       extras: ['plants', 'art', 'rug', 'books'],
     },
   },
@@ -258,10 +270,11 @@ export const CITY_STYLES: Record<MarketId, DesignStyle> = {
     extras: ['art', 'plants', 'books'],
     swatch: '#e0a526',
     luxe: {
-      finishes: ['green', 'walnut'],
-      floors: ['herringbone', 'marble'],
+      velvets: ['gold'],
+      finishes: ['walnut'],
+      floors: ['herringbone', 'tile'],
       bedFloors: ['herringbone'],
-      walls: ['emerald', 'blush'],
+      walls: ['blush'],
       extras: ['art', 'plants', 'rug', 'lights'],
     },
   },
@@ -278,10 +291,11 @@ export const CITY_STYLES: Record<MarketId, DesignStyle> = {
     extras: ['plants', 'books', 'lights'],
     swatch: '#7a9e7e',
     luxe: {
-      finishes: ['walnut', 'oak'],
-      floors: ['herringbone'],
-      bedFloors: ['herringbone'],
-      walls: ['panelled', 'sage'],
+      velvets: ['sage'],
+      finishes: ['oak'],
+      floors: ['oak'],
+      bedFloors: ['oak'],
+      walls: ['timber', 'ochre'],
       extras: ['plants', 'books', 'lights', 'art'],
     },
   },
@@ -298,10 +312,11 @@ export const CITY_STYLES: Record<MarketId, DesignStyle> = {
     extras: ['art', 'plants', 'lights'],
     swatch: '#8b2c23',
     luxe: {
-      finishes: ['black', 'oak'],
-      floors: ['marble-dark', 'herringbone'],
-      bedFloors: ['herringbone'],
-      walls: ['wainscot', 'charcoal'],
+      velvets: ['russet'],
+      finishes: ['black'],
+      floors: ['concrete'],
+      bedFloors: ['oak'],
+      walls: ['imigongo'],
       extras: ['art', 'plants', 'lights', 'rug'],
     },
   },
@@ -318,10 +333,11 @@ export const CITY_STYLES: Record<MarketId, DesignStyle> = {
     extras: ['sound', 'lights', 'books'],
     swatch: '#4a4f55',
     luxe: {
-      finishes: ['black', 'walnut'],
-      floors: ['marble-dark', 'concrete'],
+      velvets: ['charcoal'],
+      finishes: ['black'],
+      floors: ['concrete'],
       bedFloors: ['herringbone'],
-      walls: ['panelled', 'sapphire'],
+      walls: ['raw-concrete'],
       extras: ['sound', 'lights', 'art', 'books'],
     },
   },
@@ -338,10 +354,11 @@ export const CITY_STYLES: Record<MarketId, DesignStyle> = {
     extras: ['lights', 'art', 'books'],
     swatch: '#c08a3e',
     luxe: {
-      finishes: ['walnut', 'black'],
-      floors: ['marble', 'checker'],
-      bedFloors: ['herringbone', 'carpet'],
-      walls: ['wainscot', 'oxblood'],
+      velvets: ['turquoise'],
+      finishes: ['walnut'],
+      floors: ['zellige'],
+      bedFloors: ['parquet-dark'],
+      walls: ['sapphire'],
       extras: ['lights', 'art', 'rug', 'books'],
     },
   },
@@ -358,10 +375,11 @@ export const CITY_STYLES: Record<MarketId, DesignStyle> = {
     extras: ['lights', 'art', 'plants'],
     swatch: '#d4af37',
     luxe: {
-      finishes: ['white', 'green'],
-      floors: ['marble', 'marble-dark'],
-      bedFloors: ['marble', 'carpet'],
-      walls: ['wainscot', 'sapphire'],
+      velvets: ['white'],
+      finishes: ['white'],
+      floors: ['marble'],
+      bedFloors: ['marble'],
+      walls: ['wainscot'],
       extras: ['lights', 'art', 'plants', 'rug'],
     },
   },
@@ -378,10 +396,11 @@ export const CITY_STYLES: Record<MarketId, DesignStyle> = {
     extras: ['books', 'art', 'lights', 'plants'],
     swatch: '#2f4163',
     luxe: {
-      finishes: ['walnut', 'green'],
+      velvets: ['navy'],
+      finishes: ['walnut'],
       floors: ['herringbone'],
-      bedFloors: ['herringbone', 'carpet'],
-      walls: ['panelled', 'sapphire', 'emerald'],
+      bedFloors: ['herringbone'],
+      walls: ['panelled'],
       extras: ['books', 'art', 'lights', 'plants', 'rug'],
     },
   },
@@ -398,10 +417,11 @@ export const CITY_STYLES: Record<MarketId, DesignStyle> = {
     extras: ['plants', 'lights', 'books'],
     swatch: '#e8b04b',
     luxe: {
-      finishes: ['walnut', 'oak'],
-      floors: ['herringbone', 'oak'],
-      bedFloors: ['herringbone'],
-      walls: ['wainscot', 'white'],
+      velvets: ['oak'],
+      finishes: ['oak', 'walnut'],
+      floors: ['oak', 'herringbone'],
+      bedFloors: ['oak'],
+      walls: ['white'],
       extras: ['plants', 'lights', 'art', 'books'],
     },
   },
@@ -579,6 +599,8 @@ function planAt(world: World, me: Player, o: DesignOptions, cap: number, instalm
       }
     : style;
   const finish = look.finishes[pick % look.finishes.length]!;
+  // The Designer tier's upholstery: the city's own velvet (else the wood finish).
+  const velvet = rich ? rich.velvets[pick % rich.velvets.length]! : finish;
   // The slots, most important first: the style's focus (a take shuffles its
   // accents), the big furniture, then the rest in catalogue order.
   const focus = [...style.focus.slice(0, 2), ...rng.shuffle(style.focus.slice(2))];
@@ -590,7 +612,8 @@ function planAt(world: World, me: Player, o: DesignOptions, cap: number, instalm
   const priceOf = (itemId: string, withFinish: boolean) => {
     const base = scale(c, furnitureItem(itemId)!.priceCol);
     const groups = groupsFor('furniture', itemId);
-    const fin = withFinish && groups.some((g) => g.id === 'finish') ? { finish } : {};
+    const f = tierOfItem(itemId) >= 4 ? velvet : finish;
+    const fin = withFinish && groups.some((g) => g.id === 'finish') ? { finish: f } : {};
     return { price: priceWithOptions(base, groups, fin).price, ...fin };
   };
   // Target tiers (never above what the slot comes in, or what this world sells).

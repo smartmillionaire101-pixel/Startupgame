@@ -24,24 +24,95 @@ const MARBLE = '#f2eee8';
 const CRYSTAL = '#eef6ff';
 const LINEN = '#f6f1e6';
 
-/** The wood finishes' swatches (engine OPTION_GROUPS.woodFinish) as this range's velvet and wood. */
-const LOOK: Record<string, { velvet: string; wood: string }> = {
-  '#c99a66': { velvet: '#a5612c', wood: '#8a5a32' }, // light oak: cognac on oak
-  '#eeeae2': { velvet: '#ece2cf', wood: '#f4f0e8' }, // white: ivory on white lacquer
-  '#2b2a28': { velvet: '#2a2930', wood: '#1f1d1c' }, // black ash: ebony
-  '#6b4428': { velvet: '#6e1f2d', wood: '#4a2a17' }, // walnut: oxblood on walnut
-  '#1f6e52': { velvet: '#17634a', wood: '#3e2414' }, // forest velvet: emerald on dark walnut
+interface LuxeLook {
+  velvet: string;
+  wood: string;
+  /** Piping, cushions and bolsters. */
+  trim: string;
+  /** The rug's field and its medallion. */
+  rug: string;
+  accent: string;
+}
+
+/**
+ * The Designer tier's finishes (engine OPTION_GROUPS.luxeFinish, by swatch)
+ * as a velvet, a wood, a trim and a rug: each city's look in the range.
+ */
+const LOOK: Record<string, Omit<LuxeLook, 'trim'> & { trim?: string }> = {
+  // The wood finishes.
+  '#c99a66': { velvet: '#a5612c', wood: '#8a5a32', rug: '#6b8f71', accent: '#e2c48a' }, // cognac on oak
+  '#eeeae2': { velvet: '#ece2cf', wood: '#f4f0e8', rug: '#e9dfca', accent: '#c9a24a' }, // ivory on white
+  '#2b2a28': { velvet: '#2a2930', wood: '#1f1d1c', rug: '#3a3a40', accent: '#c9a24a' }, // ebony
+  '#6b4428': { velvet: '#6e1f2d', wood: '#4a2a17', rug: '#6e1f2d', accent: '#b8862c' }, // oxblood on walnut
+  '#1f6e52': { velvet: '#1f6e52', wood: '#3e2414', rug: '#1f6e52', accent: '#b8862c' }, // forest
+  // The cities' velvets.
+  '#17634a': { velvet: '#17634a', wood: '#3e2414', rug: '#17634a', accent: '#c9a24a' }, // Lagos emerald
+  '#2f6f9a': {
+    velvet: '#2f6f9a',
+    wood: '#d8c09a',
+    trim: '#f1e7d2',
+    rug: '#e8dcc2',
+    accent: '#2f6f9a',
+  }, // Nairobi: ocean blue on carved pale wood, kikoi stripes
+  '#d1a01f': {
+    velvet: '#d1a01f',
+    wood: '#4a2a17',
+    trim: '#1f6e52',
+    rug: '#1f6e52',
+    accent: '#c43a2a',
+  }, // Accra: kente gold, green and red
+  '#869e7a': {
+    velvet: '#869e7a',
+    wood: '#c09060',
+    trim: '#c08a2c',
+    rug: '#c08a2c',
+    accent: '#f1e7d2',
+  }, // Freetown: sage and ochre on light oak
+  '#8f3b1f': {
+    velvet: '#8f3b1f',
+    wood: '#1c1b1a',
+    trim: '#efe6d6',
+    rug: '#efe6d6',
+    accent: '#1c1a18',
+  }, // Kigali: russet on black ash, black and white
+  '#3a3d42': {
+    velvet: '#3a3d42',
+    wood: '#18191b',
+    trim: '#d1a020',
+    rug: '#d1a020',
+    accent: '#18191b',
+  }, // Johannesburg: charcoal and mustard on black steel
+  '#17837f': {
+    velvet: '#17837f',
+    wood: '#4a2a17',
+    trim: '#1f3f86',
+    rug: '#1f3f86',
+    accent: '#d9b44a',
+  }, // Cairo: turquoise and lapis, brass, walnut
+  '#1f2c52': {
+    velvet: '#1f2c52',
+    wood: '#4a2a17',
+    trim: '#6e2230',
+    rug: '#6e2230',
+    accent: '#c9a24a',
+  }, // London: navy with oxblood, walnut
 };
 
-/** The velvet and wood for a finish (or a colour), emerald on dark walnut by default. */
-export function luxeLook(tint?: string): { velvet: string; wood: string; trim: string } {
+/** The velvet, wood, trim and rug for a finish (or a colour), emerald on dark walnut by default. */
+export function luxeLook(tint?: string): LuxeLook {
   const t = tint?.toLowerCase();
   const hit = t ? LOOK[t] : undefined;
   const velvet = hit?.velvet ?? t ?? '#17634a';
   const wood = hit?.wood ?? '#3e2414';
   // Piping and cushions in a contrast: gold on dark velvets, deep green on pale ones.
   const l = new THREE.Color(velvet).getHSL({ h: 0, s: 0, l: 0 }).l;
-  return { velvet, wood, trim: l > 0.6 ? '#1f4d3c' : GOLD };
+  return {
+    velvet,
+    wood,
+    trim: hit?.trim ?? (l > 0.6 ? '#1f4d3c' : GOLD),
+    rug: hit?.rug ?? velvet,
+    accent: hit?.accent ?? '#b8862c',
+  };
 }
 
 const velvetOpts = { rough: 0.95 };
@@ -65,8 +136,19 @@ function buttons(
       const off = r % 2 ? 0.5 : 0;
       const x = x0 + ((c + 0.5 + off) / cols) * (x1 - x0);
       const y = y0 + ((r + 0.5) / rows) * (y1 - y0);
-      k.sphere(0.022, dark, x, y, z, { seg: 6, sz: 0.5 });
+      k.sphere(0.03, dark, x, y, z, { seg: 6, sz: 0.5 });
     }
+}
+
+/** A row of gilt nailheads from (x0, z0) to (x1, z1) at height y: the trim that reads from above. */
+function nailheads(k: Kit, x0: number, z0: number, x1: number, z1: number, y: number, step = 0.07) {
+  const n = Math.max(2, Math.round(Math.hypot(x1 - x0, z1 - z0) / step));
+  for (let i = 0; i <= n; i++)
+    k.sphere(0.016, GOLD, x0 + ((x1 - x0) * i) / n, y, z0 + ((z1 - z0) * i) / n, {
+      ...gold,
+      seg: 6,
+      noShadow: true,
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -89,21 +171,42 @@ const sofa: Builder = (k, o, m) => {
   for (let i = 0; i < seats; i++) {
     const x = -w / 2 + 0.25 + sw * (i + 0.5);
     k.box(sw - 0.02, 0.13, d - 0.32, v, x, 0.4, 0.09, { round: 0.06, ...velvetOpts });
+    // Buttoned on top too (what you see of it from above).
+    for (let bx = 0; bx < 3; bx++)
+      for (let bz = 0; bz < 2; bz++)
+        k.sphere(
+          0.028,
+          tone(v, -0.35),
+          x - sw / 3 + (bx * sw) / 3,
+          0.53,
+          0.09 - (d - 0.32) / 4 + (bz * (d - 0.32)) / 2,
+          { seg: 6, sy: 0.5 },
+        );
     m.seats.push(new THREE.Vector3(x, 0.52, 0.1));
   }
   // The deep-buttoned back, the same height as the arms (a Chesterfield).
   const backZ = -d / 2 + 0.13;
   k.box(w - 0.06, 0.62, 0.24, v, 0, 0.18, backZ, { round: 0.07, ...velvetOpts });
-  buttons(k, v, -w / 2 + 0.3, w / 2 - 0.3, 0.46, 0.76, backZ + 0.125, Math.round(w * 4), 3);
+  buttons(k, v, -w / 2 + 0.3, w / 2 - 0.3, 0.42, 0.76, backZ + 0.125, Math.round(w * 4), 4);
+  // Deep-buttoned along the top of the back too, and a gilt nailhead line.
+  buttons(k, v, -w / 2 + 0.3, w / 2 - 0.3, 0.8, 0.8, backZ, Math.round(w * 4), 1);
+  nailheads(k, -w / 2 + 0.15, backZ + 0.125, w / 2 - 0.15, backZ + 0.125, 0.78);
   // Rolled arms (scrolls along the depth) on solid sides.
   for (const sx of [-1, 1]) {
     const x = (sx * (w - 0.2)) / 2;
     k.box(0.2, 0.52, d - 0.04, tone(v, -0.03), x, 0.18, 0, { round: 0.05, ...velvetOpts });
-    k.cyl(0.13, 0.13, d - 0.02, v, x + sx * 0.02, 0.68, -(d - 0.02) / 2, {
+    k.cyl(0.16, 0.16, d - 0.02, v, x + sx * 0.04, 0.66, -(d - 0.02) / 2, {
       rx: Math.PI / 2,
-      seg: 14,
+      seg: 16,
       ...velvetOpts,
     });
+    // The scroll's face, pleated, and nailheads down the arm.
+    k.cyl(0.17, 0.17, 0.02, tone(v, 0.1), x + sx * 0.04, 0.66, d / 2 - 0.01, {
+      rx: Math.PI / 2,
+      seg: 16,
+    });
+    k.sphere(0.035, tone(v, -0.4), x + sx * 0.04, 0.66, d / 2 + 0.005, { seg: 6, sz: 0.5 });
+    nailheads(k, x + sx * 0.04, -d / 2 + 0.05, x + sx * 0.04, d / 2 - 0.05, 0.83);
   }
   // Piping in brass along the plinth, a long bolster and cushions.
   k.box(w - 0.02, 0.018, 0.02, GOLD, 0, 0.18, d / 2 - 0.01, gold);
@@ -178,7 +281,7 @@ const sound: Builder = (k, o) => {
   k.box(0.52, 0.015, 0.42, GOLD, 0, 0.42, -0.1, gold);
   k.box(0.34, 0.08, 0.24, '#202024', 0, 0.435, -0.12, { metal: 0.5, rough: 0.35 });
   for (let i = 0; i < 4; i++)
-    k.cyl(0.022, 0.022, 0.09, '#ffb35c', -0.12 + i * 0.08, 0.515, -0.14, {
+    k.cyl(0.032, 0.032, 0.12, '#ffb35c', -0.12 + i * 0.08, 0.515, -0.14, {
       emissive: '#ff8a1f',
       emissiveIntensity: 1.6,
       opacity: 0.85,
@@ -186,11 +289,11 @@ const sound: Builder = (k, o) => {
     });
   for (const sx of [-1, 1]) {
     const x = sx * 0.36;
-    k.box(0.22, 0.95, 0.26, L.wood, x, 0, 0.05, { round: 0.02, ...lacquer });
-    k.box(0.23, 0.02, 0.27, GOLD, x, 0.95, 0.05, gold);
-    // The brass horn, its mouth to the room.
-    k.cyl(0.13, 0.03, 0.26, GOLD, x, 1.1, 0.12, { ...gold, rx: Math.PI / 2, seg: 18 });
-    k.cyl(0.11, 0.11, 0.01, '#3a2a10', x, 1.1, 0.255, { rx: Math.PI / 2, seg: 18 });
+    k.box(0.26, 1.0, 0.3, L.wood, x, 0, 0.05, { round: 0.02, ...lacquer });
+    k.box(0.27, 0.02, 0.31, GOLD, x, 1.0, 0.05, gold);
+    // The big brass horn, its mouth to the room (and up, so it shows from above).
+    k.cyl(0.2, 0.035, 0.34, GOLD, x, 1.22, 0.1, { ...gold, rx: Math.PI / 2.6, seg: 20 });
+    k.cyl(0.17, 0.17, 0.012, '#3a2a10', x, 1.3, 0.26, { rx: Math.PI / 2.6, seg: 20 });
     k.cyl(0.07, 0.07, 0.015, '#151515', x, 0.45, 0.185, { rx: Math.PI / 2, seg: 14 });
   }
 };
@@ -318,11 +421,11 @@ const rug: Builder = (k, o) => {
   const w = o.w - 0.06;
   const d = o.d - 0.06;
   const long = w >= d;
-  // The field in the finish's velvet colour, a gold-ochre accent.
-  const field = L.velvet;
+  // The field and the medallion in the look's rug colours (a city's own).
+  const field = L.rug;
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(long ? w : d, long ? d : w),
-    mat('#ffffff', { map: medallionTexture(field, '#b8862c'), rough: 0.95 }),
+    mat('#ffffff', { map: medallionTexture(field, L.accent), rough: 0.95 }),
   );
   mesh.rotation.x = -Math.PI / 2;
   if (!long) mesh.rotation.z = Math.PI / 2;
@@ -373,16 +476,16 @@ const art: Builder = (k, o) => {
     k.box(w + 0.03, h + 0.03, 0.058, '#f6f1e6', x, cy - h / 2 - 0.015, z);
     k.plane(w, h, '#ffffff', x, cy, z + 0.032, { map: paintingTexture(seed + i * 5 + 12) });
   };
-  frame(0, y, 0.9, 0.7, 0.08, GOLD, 0);
+  frame(0, y, 1.15, 0.86, 0.11, GOLD, 0);
   // A picture light over it.
-  k.box(0.5, 0.03, 0.06, GOLD, 0, y + 0.47, z + 0.06, gold);
-  k.box(0.46, 0.012, 0.03, '#fff7d6', 0, y + 0.462, z + 0.08, {
+  k.box(0.62, 0.035, 0.07, GOLD, 0, y + 0.58, z + 0.07, gold);
+  k.box(0.58, 0.014, 0.035, '#fff7d6', 0, y + 0.572, z + 0.09, {
     emissive: '#ffe6a8',
     emissiveIntensity: 1.4,
   });
   for (const sx of [-1, 1]) {
-    frame(sx * 0.82, y + 0.22, 0.3, 0.36, 0.035, GOLD, sx + 3);
-    frame(sx * 0.82, y - 0.32, 0.34, 0.26, 0.03, sx < 0 ? '#1d1d22' : GOLD, sx + 6);
+    frame(sx * 1.0, y + 0.26, 0.38, 0.46, 0.05, GOLD, sx + 3);
+    frame(sx * 1.0, y - 0.38, 0.42, 0.32, 0.045, sx < 0 ? '#1d1d22' : GOLD, sx + 6);
   }
 };
 
@@ -390,25 +493,30 @@ const art: Builder = (k, o) => {
 // Light
 
 const lights: Builder = (k, _o, m) => {
-  // A crystal chandelier, hung from the ceiling over its spot.
-  const top = 2.55;
-  const y = 2.0;
-  k.cyl(0.08, 0.08, 0.03, GOLD, 0, top - 0.03, 0, gold);
-  for (let i = 0; i < 6; i++)
-    k.torus(0.022, 0.006, GOLD, 0, top - 0.06 - i * 0.05, 0, {
+  // A crystal chandelier, hung from the ceiling over its spot: a gilt ceiling
+  // rose and a heavy chain (so it reads as hanging with the ceiling cut
+  // away), a bowl at about 1.85 m and two tiers of candle arms.
+  const top = 2.56;
+  const y = 1.82;
+  k.cyl(0.2, 0.14, 0.05, GOLD, 0, top - 0.05, 0, { ...gold, seg: 20 });
+  k.cyl(0.06, 0.09, 0.08, GOLD, 0, top - 0.13, 0, gold);
+  const links = Math.floor((top - 0.15 - (y + 0.42)) / 0.07);
+  for (let i = 0; i < links; i++)
+    k.torus(0.034, 0.011, GOLD, 0, top - 0.17 - i * 0.07, 0, {
       ...gold,
-      seg: 8,
+      seg: 10,
       ry: (i % 2) * (Math.PI / 2),
     });
-  k.cyl(0.02, 0.02, top - 0.36 - y, GOLD, 0, y + 0.06, 0, gold);
-  k.sphere(0.07, GOLD, 0, y + 0.02, 0, { ...gold, seg: 10 });
+  k.cyl(0.024, 0.024, 0.42, GOLD, 0, y + 0.02, 0, gold);
+  k.sphere(0.1, GOLD, 0, y + 0.02, 0, { ...gold, seg: 12 });
+  k.cyl(0.05, 0.02, 0.1, GOLD, 0, y + 0.44, 0, gold);
   // Two tiers of arms with candle bulbs, crystal drops hanging from the rings.
   const tiers: [number, number, number][] = [
-    [0.36, y + 0.08, 8],
-    [0.22, y + 0.34, 6],
+    [0.46, y + 0.08, 10],
+    [0.28, y + 0.36, 7],
   ];
   for (const [r, ty, n] of tiers) {
-    k.torus(r, 0.012, GOLD, 0, ty, 0, { ...gold, rx: Math.PI / 2, seg: 32 });
+    k.torus(r, 0.018, GOLD, 0, ty, 0, { ...gold, rx: Math.PI / 2, seg: 32 });
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const x = Math.cos(a) * r;
@@ -658,7 +766,7 @@ const bed: Builder = (k, o, m) => {
   const bl = Math.min(o.d - 0.55, 2.15);
   const z0 = -o.d / 2 + 0.1;
   const zc = z0 + bl / 2;
-  const post = 2.3;
+  const post = 2.45;
   // The frame: a deep upholstered base, then the mattress and the bedding.
   k.box(bw + 0.12, 0.34, bl + 0.08, L.velvet, 0, 0.04, zc, { round: 0.05, ...velvetOpts });
   k.box(bw + 0.13, 0.02, bl + 0.09, GOLD, 0, 0.38, zc, gold);
@@ -684,15 +792,22 @@ const bed: Builder = (k, o, m) => {
   }
   k.cyl(0.08, 0.08, bw * 0.5, L.trim, 0, 0.66, z0 + 0.52, { rz: Math.PI / 2, seg: 12 });
   // The tall upholstered headboard, deep-buttoned, in a gilt frame.
-  k.box(bw + 0.3, 1.62, 0.14, L.velvet, 0, 0.04, z0 - 0.04, { round: 0.06, ...velvetOpts });
-  k.box(bw + 0.36, 0.06, 0.16, GOLD, 0, 1.66, z0 - 0.04, gold);
-  buttons(k, L.velvet, -bw / 2, bw / 2, 0.75, 1.55, z0 + 0.035, Math.round(bw * 4.5), 4);
+  k.box(bw + 0.3, 1.82, 0.16, L.velvet, 0, 0.04, z0 - 0.04, { round: 0.06, ...velvetOpts });
+  // An arched crest over it, gilt-edged.
+  k.cyl(bw * 0.32, bw * 0.32, 0.16, L.velvet, 0, 1.86, z0 - 0.04, {
+    rx: Math.PI / 2,
+    seg: 24,
+    ...velvetOpts,
+  });
+  k.torus(bw * 0.32, 0.025, GOLD, 0, 1.86, z0 + 0.045, { ...gold, seg: 28 });
+  k.box(bw + 0.36, 0.06, 0.18, GOLD, 0, 1.86, z0 - 0.04, gold);
+  buttons(k, L.velvet, -bw / 2, bw / 2, 0.75, 1.75, z0 + 0.045, Math.round(bw * 4.5), 5);
   // The four posts with brass finials, the canopy rails and sheer drapes at the corners.
   const px = bw / 2 + 0.08;
   const zs = [z0 - 0.02, z0 + bl + 0.03];
   for (const sx of [-1, 1])
     for (const pz of zs) {
-      k.cyl(0.045, 0.055, post, L.wood, sx * px, 0, pz, { ...lacquer, seg: 10 });
+      k.cyl(0.06, 0.075, post, L.wood, sx * px, 0, pz, { ...lacquer, seg: 10 });
       for (const ry of [0.4, 1.2, 1.9])
         k.torus(0.05, 0.012, GOLD, sx * px, ry, pz, { ...gold, rx: Math.PI / 2, seg: 14 });
       k.sphere(0.06, GOLD, sx * px, post + 0.05, pz, { ...gold, seg: 10, sy: 1.4 });
@@ -721,6 +836,17 @@ const bed: Builder = (k, o, m) => {
     ...velvetOpts,
   });
   k.box(bw + 0.22, 0.02, 0.05, GOLD, 0, post - 0.29, zs[0]! + 0.04, gold);
+  // Velvet valances round the canopy, gold-fringed (the bed's crown from above).
+  for (const pz of zs.slice(1))
+    k.box(bw + 0.22, 0.2, 0.035, L.velvet, 0, post - 0.27, pz, { round: 0.015, ...velvetOpts });
+  for (const sx of [-1, 1]) {
+    k.box(0.035, 0.2, bl + 0.1, L.velvet, sx * (px + 0.02), post - 0.27, zc, {
+      round: 0.015,
+      ...velvetOpts,
+    });
+    k.box(0.04, 0.02, bl + 0.12, GOLD, sx * (px + 0.02), post - 0.28, zc, gold);
+  }
+  k.box(bw + 0.24, 0.02, 0.04, GOLD, 0, post - 0.28, zs[1]!, gold);
   // A velvet bench at the foot, if there's room.
   const footZ = z0 + bl + 0.36;
   if (footZ + 0.2 < o.d / 2) {

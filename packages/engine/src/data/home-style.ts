@@ -175,6 +175,7 @@ export const FLOOR_FINISHES: readonly FinishSpec[] = [
   // Designer luxury: richer floors.
   { id: 'herringbone', label: 'Herringbone parquet', priceCol: 0.9, luxe: true },
   { id: 'marble-dark', label: 'Black and gold marble', priceCol: 1.2, luxe: true },
+  { id: 'zellige', label: 'Geometric zellige tiles', priceCol: 1.0, luxe: true },
 ];
 
 /** Wall paint (the walls and dividers' paints, and a few more). */
@@ -192,6 +193,17 @@ export const WALL_FINISHES: readonly FinishSpec[] = [
   { id: 'sapphire', label: 'Sapphire blue', priceCol: 0.3, swatch: '#1f3a6e', luxe: true },
   { id: 'panelled', label: 'Walnut panelling', priceCol: 1.6, swatch: '#5e3b22', luxe: true },
   { id: 'wainscot', label: 'Marble wainscot', priceCol: 1.8, swatch: '#ece6dc', luxe: true },
+  // Each city's own (designer luxury, the cities' looks).
+  { id: 'limewash', label: 'Lime-washed plaster', priceCol: 0.6, swatch: '#efe8da', luxe: true },
+  { id: 'ochre', label: 'Ochre', priceCol: 0.3, swatch: '#c08a2c', luxe: true },
+  { id: 'imigongo', label: 'Imigongo relief', priceCol: 1.5, swatch: '#ece4d6', luxe: true },
+  {
+    id: 'raw-concrete',
+    label: 'Board-formed concrete',
+    priceCol: 1.0,
+    swatch: '#7f7d78',
+    luxe: true,
+  },
 ];
 
 export type FinishSurface = 'floor' | 'wall';

@@ -103,6 +103,26 @@ export const OPTION_GROUPS = {
     { id: 'walnut', label: 'Walnut', permille: 1150, swatch: '#6b4428' },
     { id: 'green', label: 'Forest velvet', permille: 1200, swatch: '#1f6e52' },
   ]),
+  /**
+   * Designer luxury: the Designer tier's finish, its upholstery colour (each
+   * comes with its own wood and trim in the 3D range): the wood finishes and
+   * the velvets each city's look is made of.
+   */
+  luxeFinish: g('finish', 'Upholstery', [
+    { id: 'oak', label: 'Cognac on light oak', permille: 1000, swatch: '#c99a66' },
+    { id: 'white', label: 'Ivory on white lacquer', permille: 1000, swatch: '#eeeae2' },
+    { id: 'black', label: 'Ebony', permille: 1080, swatch: '#2b2a28' },
+    { id: 'walnut', label: 'Oxblood on walnut', permille: 1150, swatch: '#6b4428' },
+    { id: 'green', label: 'Forest velvet', permille: 1200, swatch: '#1f6e52' },
+    { id: 'emerald', label: 'Emerald velvet', permille: 1200, swatch: '#17634a' },
+    { id: 'ocean', label: 'Ocean blue on carved pale wood', permille: 1200, swatch: '#2f6f9a' },
+    { id: 'gold', label: 'Kente gold velvet', permille: 1200, swatch: '#d1a01f' },
+    { id: 'sage', label: 'Sage and ochre on oak', permille: 1200, swatch: '#869e7a' },
+    { id: 'russet', label: 'Russet on black ash', permille: 1200, swatch: '#8f3b1f' },
+    { id: 'charcoal', label: 'Charcoal and mustard on steel', permille: 1200, swatch: '#3a3d42' },
+    { id: 'turquoise', label: 'Turquoise and brass', permille: 1200, swatch: '#17837f' },
+    { id: 'navy', label: 'Navy and oxblood on walnut', permille: 1200, swatch: '#1f2c52' },
+  ]),
   warranty: g('warranty', 'Warranty', [
     { id: 'w1', label: '1 year (included)', permille: 1000 },
     { id: 'w3', label: '3 years', permille: 1080 },
@@ -300,6 +320,8 @@ export interface CatalogVariantSpec {
   label?: string;
   /** A quality tier, 1–3 (4, Designer, for the luxe slots), when it has one. */
   tier?: number;
+  /** Its own options, when not the entry's (the Designer tier's upholstery). */
+  groups?: OptionGroup[];
 }
 
 export interface CatalogEntrySpec {
@@ -385,6 +407,8 @@ function buildEntries(): CatalogEntrySpec[] {
       variants: (isLuxeSlot(slot) ? [1, 2, 3, 4] : [1, 2, 3]).map((tier) => ({
         ref: `${slot}-${tier}`,
         tier,
+        // (The Designer tier's own options: its upholstery.)
+        ...(tier === 4 && category === 'home' ? { groups: [OPTION_GROUPS.luxeFinish] } : {}),
       })),
       groups: [category === 'home' ? OPTION_GROUPS.woodFinish : OPTION_GROUPS.warranty],
       shops: MALL_ITEMS.filter((x) => x.furnitureId?.startsWith(`${slot}-`)).map((x) => x.shop),
@@ -486,6 +510,7 @@ export function groupsFor(source: EntrySource, ref: string): OptionGroup[] {
     return WALLS[ref as WallKind]?.finish ? [WALLS[ref as WallKind].finish] : [];
   if (source === 'furniture') {
     const slot = ref.replace(/-[1234]$/, '') as FurnitureSlot;
+    if (ref.endsWith('-4') && slotCategory(slot) === 'home') return [OPTION_GROUPS.luxeFinish];
     return [slotCategory(slot) === 'home' ? OPTION_GROUPS.woodFinish : OPTION_GROUPS.warranty];
   }
   const x = MALL_ITEMS.find((i) => i.id === ref);

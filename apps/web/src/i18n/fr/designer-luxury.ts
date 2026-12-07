@@ -42,6 +42,22 @@ export const designerLuxury: Record<string, string> = {
   'Leather-topped partners desk': 'Bureau d’associés plateau cuir',
   'Panelled library with a ladder': 'Bibliothèque lambrissée avec échelle',
   'Hand-built valve hi-fi': 'Hi-fi à lampes faite main',
+  // The shop's name for the tier (its own key: "Designer" alone is the decorator).
+  'Designer range': 'Gamme Designer',
+  // The Designer tier's upholstery (catalog.ts luxeFinish).
+  Upholstery: 'Tapisserie',
+  'Cognac on light oak': 'Cognac sur chêne clair',
+  'Ivory on white lacquer': 'Ivoire sur laque blanche',
+  Ebony: 'Ébène',
+  'Oxblood on walnut': 'Sang-de-bœuf sur noyer',
+  'Emerald velvet': 'Velours émeraude',
+  'Ocean blue on carved pale wood': 'Bleu océan sur bois clair sculpté',
+  'Kente gold velvet': 'Velours or kente',
+  'Sage and ochre on oak': 'Sauge et ocre sur chêne',
+  'Russet on black ash': 'Roux sur frêne noir',
+  'Charcoal and mustard on steel': 'Anthracite et moutarde sur acier',
+  'Turquoise and brass': 'Turquoise et laiton',
+  'Navy and oxblood on walnut': 'Marine et sang-de-bœuf sur noyer',
   // The luxury finishes (home-style.ts).
   'Herringbone parquet': 'Parquet en point de Hongrie',
   'Black and gold marble': 'Marbre noir et or',
@@ -50,6 +66,11 @@ export const designerLuxury: Record<string, string> = {
   'Sapphire blue': 'Bleu saphir',
   'Walnut panelling': 'Lambris de noyer',
   'Marble wainscot': 'Soubassement en marbre',
+  'Geometric zellige tiles': 'Zellige géométrique',
+  'Lime-washed plaster': 'Enduit à la chaux',
+  Ochre: 'Ocre',
+  'Imigongo relief': 'Relief imigongo',
+  'Board-formed concrete': 'Béton banché',
   // The release note (apps/server/src/release.ts).
   'Update from your feedback. Sell your company from Company → Sell: bids from big groups, strategic buyers and private equity, and strong companies get offers out of the blue. Companies you acquire stay yours to run. Money you put in is now a loan (Money → Finance → “Repay me”). From Series A you can sell up to 30% of your shares a year, and valuations weigh growth and your last round. Every listed company has a bid and an ask. At home, the designer now fits any budget to the cash you have, or does No expense spared in full on instalments: a 20% deposit, the rest monthly (see it in the Bank app, pay off early any time). There is a new Designer range (velvet, marble, chandeliers, gallery walls), herringbone floors, panelling and jewel-tone walls, and more decor at the top budgets. Guests get their own seat. Refresh to get it; your game is saved.':
     'Mise à jour suite à vos retours. Vendez votre entreprise depuis Entreprise → Vendre : offres de grands groupes, d’acquéreurs stratégiques et de fonds de capital-investissement, et les entreprises solides reçoivent des offres spontanées. Les entreprises que vous rachetez restent à vous. L’argent que vous apportez est désormais un prêt (Argent → Finances → « Me rembourser »). Dès la série A, vous pouvez vendre jusqu’à 30 % de vos actions par an, et les valorisations tiennent compte de la croissance et du dernier tour. Chaque société cotée a un prix d’achat et de vente. À la maison, le décorateur adapte désormais tout budget à l’argent que vous avez, ou fait Sans compter en entier en plusieurs fois : 20 % d’acompte, le reste par mois (visible dans l’app Banque, remboursable à tout moment). Nouvelle gamme Designer (velours, marbre, lustres, murs de galerie), parquet en point de Hongrie, lambris et murs aux tons de pierres précieuses, et plus de décoration aux budgets les plus élevés. Les invités ont chacun leur place. Actualisez pour en profiter ; votre partie est sauvegardée.',

@@ -354,9 +354,21 @@ function fitted(
   slot: string,
   p: Placement,
 ): (Spot & { rot: number }) | null {
-  const base = plan.slots[slot] ?? plan.slots[slotOf(slot)];
-  if (!base || !MOVABLE.has(slotOf(slot))) return null;
+  const base0 = plan.slots[slot] ?? plan.slots[slotOf(slot)];
+  if (!base0 || !MOVABLE.has(slotOf(slot))) return null;
+  // Designer luxury: a chandelier hangs, over a table or the sofa as well as free floor.
+  const hangs = isHanging(plan, slot);
+  const base = hangs ? { ...base0, blocked: false } : base0;
   const s = placedSpot(base, p);
+  if (hangs) {
+    if (HANG_AVOID.has(roomAt(plan, s.x, s.y) ?? 'hall')) return null;
+    // Not right beside another one.
+    for (const k of plan.hanging ?? []) {
+      const o = plan.slots[k];
+      if (k === slot || !o || o.blocked) continue;
+      if (Math.max(Math.abs(o.x - s.x), Math.abs(o.y - s.y)) < 2) return null;
+    }
+  }
   if (base.wall) return fittedOnWall(plan, owned, slot, s);
   if (s.x < 0 || s.y < 0 || s.x + s.w > plan.w || s.y + s.h > plan.h) return null;
   // Everything else that stands on the floor (with this one owned, so its
@@ -413,6 +425,27 @@ function fitted(
   );
   if (!use) return null;
   return { ...placed, interact: use };
+}
+
+/** Rooms a chandelier never hangs in (it goes over the living room or the dining table). */
+const HANG_AVOID = new Set<string>(['hall', 'landing', 'bathroom', 'balcony']);
+
+/** Does this thing hang from the ceiling (plan.hanging)? */
+const isHanging = (plan: HomePlan, k: string) => !!plan.hanging?.includes(k);
+
+/**
+ * Where a hanging thing with no spot of its own goes: over the dining table
+ * first, then the rug and the sofa (each next one over the next of them).
+ */
+function hangTarget(plan: HomePlan, k: string): Placement | undefined {
+  const taken = (plan.hanging ?? []).indexOf(k);
+  const over = ['dining', 'rug', 'sofa', 'tv', 'bed']
+    .map((x) => plan.slots[x])
+    .filter((x): x is Spot => !!x);
+  const at = over[Math.max(0, taken) % Math.max(1, over.length)];
+  return at
+    ? { x: at.x + Math.floor(at.w / 2), y: at.y + Math.floor(at.h / 2), rot: 0 }
+    : undefined;
 }
 
 /** Every tile you can walk to from `from` (4-way, walls between tiles). */
@@ -474,6 +507,7 @@ function freeSpot(
 ): (Spot & { rot: number }) | null {
   const at = plan.slots[slotOf(k)];
   if (!at) return null;
+  if (!near && isHanging(plan, k)) near = hangTarget(plan, k);
   const base = near ? { ...at, x: near.x, y: near.y } : at;
   const tries: Placement[] = [];
   for (let y = 0; y < plan.h; y++)
@@ -483,16 +517,24 @@ function freeSpot(
   // Keep off where the things you don't have yet would go.
   const kept = new Set<string>();
   for (const [sk, o] of Object.entries(plan.slots))
-    if (!owned.has(sk) && !o.wall)
+    if (!owned.has(sk) && !o.wall && !isHanging(plan, k))
       for (let x = o.x; x < o.x + o.w; x++)
         for (let y = o.y; y < o.y + o.h; y++) kept.add(key(x, y));
   // On a wall, the way it faced first (the same wall, beside a window it was over).
   const face = near?.rot ?? (base as { rot?: number }).rot;
+  // Designer luxury: a gallery wall on a wall you see (facing the camera, the
+  // back wall first), never in the bathroom or the hall.
+  const show = !!plan.showcase?.includes(k);
   const d = (p: Placement) =>
     Math.abs(p.x - base.x) +
     Math.abs(p.y - base.y) +
     (base.wall && face !== undefined && p.rot !== face ? 0.5 : 0) +
-    (kept.has(key(p.x, p.y)) ? 1000 : 0);
+    (kept.has(key(p.x, p.y)) ? 1000 : 0) +
+    (show
+      ? (p.rot !== 0 ? 8 : 0) +
+        (p.y !== 0 ? 2 : 0) +
+        (HANG_AVOID.has(roomAt(plan, p.x, p.y) ?? 'hall') ? 1000 : 0)
+      : 0);
   tries.sort((a, z) => d(a) - d(z));
   for (const p of tries) {
     const f = fitted(plan, owned, k, p);
@@ -523,8 +565,16 @@ export function withPlacements(
       !placements[k] &&
       overOpening(plan, s.x, s.y, wallRot(plan, s)),
   );
-  if (!entries.length && !extras.length && !overWindow.length) return plan;
+  // Designer luxury: a chandelier you haven't moved hangs over the table or the sofa.
+  const hangHome = [...(plan.hanging ?? []), ...(plan.showcase ?? [])].filter(
+    (k) => !k.includes('#') && owned.has(k) && !placements[k],
+  );
+  if (!entries.length && !extras.length && !overWindow.length && !hangHome.length) return plan;
   let out: HomePlan = { ...plan, slots: { ...plan.slots } };
+  for (const k of hangHome) {
+    const f = freeSpot(out, owned, k);
+    if (f) out.slots[k] = f;
+  }
   for (const [k, s] of overWindow) {
     const f = freeSpot(out, new Set([...owned, k]), k, {
       x: s.x,
