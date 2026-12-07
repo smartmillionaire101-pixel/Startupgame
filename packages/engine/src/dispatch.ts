@@ -1,3 +1,5 @@
+import { addHomeGuest, clearHomeGuests, guestsLeave } from './homeguests.js';
+import { acceptDesign, declineDesign, proposeDesign } from './designer.js';
 import { shopOrder, type OrderLine } from './basket.js';
 import { livingCommand, orderFurniture, queueDelivery } from './living.js';
 import {
@@ -156,6 +158,7 @@ import {
   bankersOn,
   exitsOn,
   feedbackOn,
+  designerLuxuryOn,
   gameplayOn,
   investorOn,
   jobsOn,
@@ -163,6 +166,8 @@ import {
   moreGamesOn,
   placesOn,
   shopOn,
+  branchesOn,
+  founderExitsOn,
 } from './releases.js';
 import { expertiseOf } from './cofounders.js';
 import {
@@ -185,7 +190,7 @@ import {
   startBankerTutorial,
   withdrawBank,
 } from './bankers.js';
-import { bookAppointment, useService } from './places.js';
+import { MONTH_MIN, bookAppointment, gameMinute, useService } from './places.js';
 import { doErrand } from './errands.js';
 import {
   bankerTalk,
@@ -260,9 +265,18 @@ import {
 import { createListing, endContract, proposeSupply, reviewSupplier } from './marketplace.js';
 import { buyProperty, letProperty, moveIn, sellProperty } from './property.js';
 import { acceptGift, declineGift, giftProperty } from './gifts.js';
-import { closeBranch, openBranch } from './branches.js';
+import {
+  closeBranch,
+  fireBranchStaff,
+  hireBranchStaff,
+  openBranch,
+  pitchForBranch,
+  prospectCity,
+  setBranchBudget,
+} from './branches.js';
 import { enterCompetition, joinJudges, scoreEntry } from './competitions.js';
-import { proposeAcquisition } from './acquisitions.js';
+import { mergeSubsidiary, proposeAcquisition } from './acquisitions.js';
+import { devScenario, startSale, stopSale } from './companysale.js';
 import { boardOf, castVote, openVote } from './governance.js';
 import { fileDispute } from './arbitration.js';
 import {
@@ -352,6 +366,7 @@ import {
   moveReserve,
   openFriendsRound,
   repayFounder,
+  backfillFounderLoans,
 } from './founderfinance.js';
 
 export interface CommandContext {
@@ -616,6 +631,13 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
     return { month: m.month };
   }
   if (cmd.type === 'market.data') return applyMarketData(world, cmd);
+  if (cmd.type === 'market.devClock') {
+    // Dev tools: the city's clock runs ahead (never past the month's last minute).
+    const m = getMarket(world, cmd.market);
+    m.devClockMin = Math.min((m.devClockMin ?? 0) + cmd.minutes, MONTH_MIN - 1);
+    return { minute: gameMinute(m, ctx.now) };
+  }
+  if (cmd.type === 'company.devScenario') return devScenario(world, cmd.companyId, cmd.scenario);
   if (cmd.type === 'player.anonymize') return anonymize(world, cmd.playerId);
   if (cmd.type === 'system.announce') return announce(world, cmd);
 
@@ -860,6 +882,14 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
             : 'Pivoted. Some customers and staff didn’t come along.',
       };
     }
+    case 'company.sale.start':
+      touch(cmd.companyId);
+      return startSale(world, me, cmd.companyId);
+    case 'company.sale.stop':
+      touch(cmd.companyId);
+      return stopSale(world, me, cmd.companyId);
+    case 'company.merge':
+      return mergeSubsidiary(world, me.id, cmd.companyId);
     case 'company.shutdown': {
       const c = touch(cmd.companyId);
       shutdownCompany(world, c, 'orderly', month);
@@ -1529,8 +1559,12 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
       return repayPersonalLoan(world, me, cmd.loanId, cmd.amount, month);
     case 'company.inject': {
       touch(cmd.companyId);
-      injectCapital(world, me, cmd.companyId, cmd.amount, month);
-      return { message: 'Money moved into the company.' };
+      const loan = injectCapital(world, me, cmd.companyId, cmd.amount, month);
+      return {
+        message: loan
+          ? 'Lent to the company: it owes you this back (a founder loan, no shares).'
+          : 'Money moved into the company.',
+      };
     }
     case 'player.usdOpen':
       return { accountId: openUsdAccount(world, me) };
@@ -1670,6 +1704,11 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
     case 'career.decide':
       return decideCareer(world, me, cmd.choiceId);
     case 'sales.prospect':
+      // Branches note: leads in a branch's city (unknown before it: old worlds replay as before).
+      if (cmd.market !== undefined) {
+        if (!branchesOn(world)) return fail('command.unknown', 'Unknown command.');
+        return prospectCity(world, me, cmd.market, cmd.companyId);
+      }
       return prospect(world, me, cmd.companyId);
     case 'sales.advance':
       return advanceDeal(world, me, cmd);
@@ -1791,6 +1830,10 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
       return homeRest(world, me, cmd, ctx.now);
     case 'home.act': {
       const done = homeAct(world, me, cmd.act);
+      // Going to bed ends the day: your guests have gone home (homeguests.ts).
+      const gone = cmd.act === 'sleep' && !!me.homeGuests?.length;
+      if (gone) clearHomeGuests(me);
+      if (gone) Object.assign(done, { guestsLeft: true });
       if (!feedbackOn(world)) return done;
       // The feedback round: what you own makes the act count for more.
       const boost = actBoost(world, me, cmd.act);
@@ -1804,10 +1847,41 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
     }
     case 'home.invite': {
       const done = homeInvite(world, me, cmd.personId);
+      // The visit has an end now (homeguests.ts): bookkeeping, no outcome reads it.
+      addHomeGuest(
+        world,
+        me,
+        { personId: cmd.personId, name: done.guest.name, kind: done.guest.kind },
+        ctx.now,
+      );
       if (!feedbackOn(world)) return done;
       const boost = actBoost(world, me, 'invite');
       return { ...done, boost, needs: needsOf(me), mood: moodOf(me) };
     }
+    case 'home.guests.leave':
+      return guestsLeave(world, me, ctx.now, {
+        ...(cmd.personId ? { personId: cmd.personId } : {}),
+        ...(cmd.away ? { away: true } : {}),
+      });
+    // The interior designer: new commands (the feedback round's buy mode underneath).
+    case 'home.designer.propose':
+      if (!feedbackOn(world)) return fail('command.unknown', 'Unknown command.');
+      if (cmd.instalments && !designerLuxuryOn(world))
+        return fail('command.unknown', 'Unknown command.');
+      return proposeDesign(world, me, ctx.now, {
+        style: cmd.style,
+        budget: cmd.budget,
+        ...(cmd.keep !== undefined ? { keep: cmd.keep } : {}),
+        ...(cmd.rooms ? { rooms: cmd.rooms } : {}),
+        ...(cmd.fitted ? { fitted: cmd.fitted } : {}),
+        ...(cmd.reroll ? { reroll: true } : {}),
+        ...(cmd.instalments ? { instalments: true } : {}),
+      });
+    case 'home.designer.accept':
+      if (!feedbackOn(world)) return fail('command.unknown', 'Unknown command.');
+      return acceptDesign(world, me, ctx.now);
+    case 'home.designer.decline':
+      return declineDesign(world, me, ctx.now);
     case 'food.order': {
       const before = me.needs?.hunger ?? 70;
       const result = foodOrder(world, me, cmd.businessId, cmd.itemId);
@@ -2007,6 +2081,18 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
       return openBranch(world, me, cmd.companyId, cmd.market, cmd.district);
     case 'company.branch.close':
       return closeBranch(world, me, cmd.branchId);
+    case 'company.branch.budget':
+      if (!branchesOn(world)) return fail('command.unknown', 'Unknown command.');
+      return setBranchBudget(world, me, cmd.branchId, cmd.amount);
+    case 'company.branch.hire':
+      if (!branchesOn(world)) return fail('command.unknown', 'Unknown command.');
+      return hireBranchStaff(world, me, cmd.branchId, cmd.role);
+    case 'company.branch.fire':
+      if (!branchesOn(world)) return fail('command.unknown', 'Unknown command.');
+      return fireBranchStaff(world, me, cmd.branchId, cmd.staffId);
+    case 'company.branch.pitch':
+      if (!branchesOn(world)) return fail('command.unknown', 'Unknown command.');
+      return pitchForBranch(world, me, cmd.branchId, cmd.businessId);
     case 'competition.enter':
       return enterCompetition(world, me, cmd.competitionId, cmd.companyId);
     case 'competition.judge.join':
@@ -2331,11 +2417,14 @@ function announce(world: World, cmd: Extract<Command, { type: 'system.announce' 
   const hadJobs = jobsOn(world);
   const hadInvestor = investorOn(world);
   const hadGames = moreGamesOn(world);
+  const hadFounderExits = founderExitsOn(world);
   sent.push(cmd.id);
   // More games: every open city's bowling alley, skydive centre and heliport open with the note.
   if (!hadGames && moreGamesOn(world))
     for (const [id, m] of Object.entries(world.markets))
       ensureGameVenues(world, id as MarketId, m.month);
+  // Founder exits: money put in without shares (as far as statements show) is a founder loan.
+  if (!hadFounderExits && founderExitsOn(world)) backfillFounderLoans(world);
   // The investor career's credit fix: records lose the living-cost "missed payments".
   if (!hadInvestor && investorOn(world)) repairCreditRecords(world);
   // The jobs rework: every open city's professional employers open with the note.

@@ -158,6 +158,22 @@ export interface HomePlan {
   decor: Decor[];
   /** 0 the ground floor (the front door), 1 upstairs, 2 a mansion's roof terrace. */
   level?: number;
+  /**
+   * Designer luxury: the keys of things that hang from the ceiling (a
+   * chandelier). They block no floor, so they hang over the dining table or
+   * the living room (placement.ts), never in a hall or the bathroom.
+   */
+  hanging?: readonly string[];
+  /**
+   * Designer luxury: wall things to show off (a gallery wall): placed on a
+   * wall that faces the camera (the back wall first), not in the bathroom.
+   */
+  showcase?: readonly string[];
+  /**
+   * Designer luxury round 3: which of the walls you see the gallery goes on
+   * (a city's arrangement, ../interiors3d/placement.ts `arrange`).
+   */
+  galleryPick?: number;
 }
 
 export const TIER_GRID: Record<number, { w: number; h: number }> = {

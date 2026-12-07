@@ -23,13 +23,15 @@
 import { activeAngels } from './angels.js';
 import { addSafe, fullyDiluted } from './captable.js';
 import { monthlyCosts, projectedBurn } from './company.js';
-import { ensure } from './errors.js';
+import { ensure, fail } from './errors.js';
+import { formatMoney } from './money.js';
 import { getCompany, getMarket, holderAccount, lastPnl, nextStage, notify } from './helpers.js';
 import { newId } from './ids.js';
 import { account, costIn, openAccount, pay, payExact, transfer, withTx } from './ledger.js';
 import { clamp } from './math.js';
 import { deriveRng } from './rng.js';
 import { valueCompany } from './valuation.js';
+import { founderExitsOn } from './releases.js';
 import type { Company, FriendsRound, Id, Player, World } from './types.js';
 
 export const FF = {
@@ -48,7 +50,7 @@ export const FF = {
 export const reserveBalance = (world: World, c: Company): number =>
   c.reserve ? (world.accounts[c.reserve]?.balance ?? 0) : 0;
 
-const founderLoanTotal = (c: Company): number =>
+export const founderLoanTotal = (c: Company): number =>
   Object.values(c.founderLoans ?? {}).reduce((a, b) => a + b, 0);
 
 /** Price per share for new founder shares: the last round's, else the model valuation's. */
@@ -121,6 +123,17 @@ export function repayFounder(world: World, me: Player, c: Company, amount: numbe
   const owed = c.founderLoans?.[me.id] ?? 0;
   ensure(owed > 0, 'repay.none', 'The company doesn’t owe you a founder loan.');
   ensure(amount > 0 && amount <= owed, 'repay.amount', 'Repay up to what the company owes you.');
+  if (founderExitsOn(world)) {
+    // Founder exits: the company keeps enough to pay its people.
+    const why = repayBlocker(world, c);
+    if (why) fail('repay.blocked', why);
+    const max = maxRepay(world, c, me.id);
+    ensure(
+      amount <= max,
+      'repay.keep',
+      `The company can repay you up to ${formatMoney(max, currencyOf(world, c))} now: it keeps a month’s costs in the bank.`,
+    );
+  }
   ensure(
     account(world, c.account).balance >= amount,
     'ledger.funds',
@@ -140,6 +153,110 @@ export function repayFounder(world: World, me: Player, c: Company, amount: numbe
   c.founderLoans![me.id] = owed - amount;
   if (c.founderLoans![me.id] === 0) delete c.founderLoans![me.id];
   return { owed: owed - amount, message: 'Founder loan repaid.' };
+}
+
+/**
+ * Founder exits: the rules on repaying a founder loan from the company's bank.
+ * A founder loan is interest-free (it is money the founder chose to lend);
+ * the company repays what it can spare: never into unpaid wages, distress or
+ * hibernation, and it keeps a month of costs unless it is cash-flow positive.
+ */
+export const FOUNDER_LOANS = {
+  /** Months of costs the company keeps after repaying (0 if cash-flow positive). */
+  keepMonths: 1,
+  /** Most of an equity round that may repay founder loans. */
+  roundShare: 0.25,
+} as const;
+
+export function repayBlocker(_world: World, c: Company): string | null {
+  if (c.status !== 'active') return 'This company is no longer operating.';
+  if (c.finance.unpaidPayroll > 0) return 'Pay your staff first: wages are owed.';
+  if (c.distress) return 'Not while the company is in distress.';
+  if (c.hibernation) return 'Not while the company is hibernating.';
+  return null;
+}
+
+/** The most the company can repay this founder today. */
+export function maxRepay(world: World, c: Company, founderId: Id): number {
+  const owed = c.founderLoans?.[founderId] ?? 0;
+  if (owed <= 0 || repayBlocker(world, c)) return 0;
+  const keep = projectedBurn(world, c) <= 0 ? 0 : monthlyCosts(world, c) * FOUNDER_LOANS.keepMonths;
+  return Math.max(0, Math.min(owed, account(world, c.account).balance - keep));
+}
+
+/** What an equity round of `amount` would repay of founder loans (founder exits). */
+export function roundRepayment(world: World, c: Company, amount: number): number {
+  if (!founderExitsOn(world)) return 0;
+  return Math.min(founderLoanTotal(c), Math.floor(amount * FOUNDER_LOANS.roundShare));
+}
+
+/**
+ * An equity round has closed: part of the new money repays founder loans
+ * (at most a quarter of the round), oldest-founder order, shown in the terms.
+ */
+export function repayFromRound(world: World, c: Company, amount: number, month: number): number {
+  let left = roundRepayment(world, c, amount);
+  const total = left;
+  for (const [fid, owed] of Object.entries(c.founderLoans ?? {}).sort(([a], [b]) =>
+    a < b ? -1 : 1,
+  )) {
+    const f = world.players[fid];
+    const paid = Math.min(owed, left, account(world, c.account).balance);
+    if (!f || paid <= 0) continue;
+    pay(
+      world,
+      c.account,
+      f.accounts.local,
+      paid,
+      `Founder loan repaid from the round: ${c.name}`,
+      month,
+      'move',
+    );
+    left -= paid;
+    c.founderLoans![fid] = owed - paid;
+    if (c.founderLoans![fid] === 0) delete c.founderLoans![fid];
+    notify(world, fid, {
+      month,
+      kind: 'deal',
+      text: `${formatMoney(paid, currencyOf(world, c))} of your founder loan to ${c.name} was repaid from the round.`,
+    });
+  }
+  return total - left;
+}
+
+/**
+ * Founder exits, for saved games: money a founder put in with "Put in" (which
+ * bought no shares and wasn't recorded) becomes a founder loan, as far as
+ * their statement shows it. Runs once, when the note is logged.
+ */
+export function backfillFounderLoans(world: World) {
+  for (const p of Object.values(world.players)) {
+    if (p.ai) continue;
+    const acc = world.accounts[p.accounts.local];
+    if (!acc) continue;
+    for (const id of p.companyIds) {
+      const c = world.companies[id];
+      if (!c || c.status !== 'active' || !c.founderIds.includes(p.id)) continue;
+      const lines = acc.recent.filter(
+        (r) =>
+          r.memo === 'Founder capital' &&
+          r.amount < 0 &&
+          (r.peer === c.account || (r.peer === undefined && p.companyIds.length === 1)),
+      );
+      // The seed at founding paid for incorporation (the founder owns the shares): not a loan.
+      const oldest = lines.at(-1);
+      if (oldest && oldest.month === c.foundedMonth && !c.setup) lines.pop();
+      const put = lines.reduce((a, r) => a - r.amount, 0);
+      if (put <= 0) continue;
+      const loans = (c.founderLoans ??= {});
+      loans[p.id] = (loans[p.id] ?? 0) + put;
+      notify(world, p.id, {
+        month: world.markets[c.market]?.month ?? 0,
+        kind: 'system',
+        text: `The ${formatMoney(put, currencyOf(world, c))} you put into ${c.name} is now a founder loan: the company owes it to you. Repay it in Money → Finance.`,
+      });
+    }
+  }
 }
 
 function ensureReserve(world: World, c: Company): Id {
@@ -652,7 +769,16 @@ export function founderFinanceView(world: World, c: Company) {
       founderId: id,
       name: world.players[id]?.name ?? '',
       owed,
+      /** Founder exits: what the company can repay now (keeping a month of costs). */
+      maxRepay: founderExitsOn(world) ? maxRepay(world, c, id) : owed,
     })),
+    /** Founder exits: why the company can't repay founder loans now (null: it can). */
+    repayBlocked: founderExitsOn(world) ? repayBlocker(world, c) : null,
+    /** Founder exits: what a month costs (for the "money lasts after" line). */
+    monthlyCosts: monthlyCosts(world, c),
+    /** Founder exits: founder loans are interest-free; the share of a round that may repay them. */
+    roundRepayShare: founderExitsOn(world) ? FOUNDER_LOANS.roundShare : 0,
+    loansOn: founderExitsOn(world),
     founderEquity: Object.entries(c.founderEquity ?? {}).map(([id, amount]) => ({
       founderId: id,
       name: world.players[id]?.name ?? '',

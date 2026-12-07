@@ -1,4 +1,5 @@
 import { openLiving } from '../experiences/living-bus';
+import { PersonPortrait, PersonPortraitOf } from '../avatar/PersonPortrait';
 import { useDaylight } from '../city/useDaylight';
 import { openPlay } from '../experiences/play-bus';
 /**
@@ -17,6 +18,7 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -39,6 +41,8 @@ import {
   snapToWall,
   turnOnWall,
   withPlacements,
+  arrange,
+  arrangementFor,
   type Placement,
 } from '../interiors3d/placement';
 import { BuySheet, PlaceBar } from '../interiors3d/BuyMode';
@@ -47,8 +51,10 @@ import { money } from '../format';
 import { t, tx } from '../i18n';
 import { useView } from '../store';
 import { openPhone, type PhoneOpen } from '../phone/bus';
-import { HudButton, HudRail } from '../ui';
-import { AvatarFigure, avatarLook, type AvatarLook } from '../city/art';
+import { Button, HudButton, HudRail } from '../ui';
+import { avatarLook, type AvatarLook } from '../city/art';
+import { useLookVersion } from '../city/acts/look';
+import { PersonSprite } from '../city/PersonSprite';
 import { businessesOf, hash } from '../city/contract';
 import { carOf, genderOf, nearest, sellsOf, shopOf, storeForSlot } from '../city/life';
 import type { SceneProps } from '../city/PlaceScene';
@@ -94,7 +100,7 @@ import { pathTowards, walkable, type Grid, type Tile } from './path';
 import { balconyView } from './balcony';
 import type PanoramaView from '../experiences/Panorama';
 import { NEEDS, actsLeft, inviteesOf, ownedTiers, type NeedKey } from './view';
-import { OPTION_GROUPS, WALLS, isRoomSlot } from '@runway/engine';
+import { MAX_HOME_GUESTS, OPTION_GROUPS, WALLS, isRoomSlot } from '@runway/engine';
 import {
   canPlaceDivider,
   dividerAt,
@@ -112,6 +118,9 @@ import { CatalogueSheet } from '../shop/CatalogueSheet';
 import { onlineCatalog } from '../shop/catalog';
 import { onToPlace, takeToPlace, type ToPlace } from '../shop/vans';
 import { DeliveryBanner } from './DeliveryBanner';
+import { DesignerSheet, type BudgetId, type StyleId } from './DesignerSheet';
+import { assignSpots, guestSpotList, useGuestsHere, type GuestSpot } from './guests';
+import { clockOf } from '../city/travel';
 
 /** Wave 9 §C: the 3D home, loaded on demand (three.js is its own chunk). */
 // A chunk that fails to load (offline) leaves the 2D home in place.
@@ -127,7 +136,8 @@ const WALL = 44;
 const SPEED = 3.5; // tiles per second
 const ACT_MS = 2200;
 const TAP_SLOP = 8;
-const MAX_GUESTS = 4;
+/** As many as the engine lets over at once (`MAX_HOME_GUESTS`). */
+const MAX_GUESTS = MAX_HOME_GUESTS;
 
 /** Arrow keys as steps on screen (x right, y down). */
 const ARROWS: Record<string, [number, number]> = {
@@ -227,10 +237,9 @@ interface Person {
 interface Guest {
   personId: string;
   name: string;
+  /** 'designer': the interior designer at work. */
+  kind?: string;
 }
-
-/** Guests stay for this session (client-side). */
-const GUESTS = new Map<string, Guest[]>();
 
 const tileOf = (p: { x: number; y: number }) => key(Math.round(p.x), Math.round(p.y));
 
@@ -266,8 +275,11 @@ const isBed = (o: { verbs: readonly unknown[] }) =>
   o.verbs.some((v) => !!v && typeof v === 'object' && 'act' in v && v.act === 'sleep');
 
 const GUEST_BG = ['f-dropout', 'i-first', 'b-wealthy', 'f-corporate', 'i-operator', 'b-fintech'];
-const guestLook = (personId: string) =>
-  avatarLook(GUEST_BG[hash(personId) % GUEST_BG.length], personId);
+const guestLook = (personId: string, gender?: 'female' | 'male' | null) =>
+  // The interior designer comes dressed for work (their own look, not a builder's).
+  personId.startsWith('designer:')
+    ? avatarLook('i-operator', personId, gender)
+    : avatarLook(GUEST_BG[hash(personId) % GUEST_BG.length], personId);
 
 /**
  * Wave 8 §C: a friend's home you're visiting, shown read-only (no acts, no
@@ -362,21 +374,30 @@ export function HomeScene({
   const garageKey = hotelTier
     ? ''
     : (hostView ? (hostView.cars ?? []) : view.me.garage.map((c) => c.modelId)).join(',');
+  // The interior designer's plan, seen in your home before you accept it.
+  const [designPreview, setDesignPreview] = useState(false);
+  const designJob = hotelTier || hostView ? null : (view.me.designer?.job ?? null);
+  const previewJob = designPreview && designJob?.status === 'proposed' ? designJob : null;
   // A home comes with its kitchen, fridge and utility room (layout.ts builtIns).
-  const tiers = useMemo(
-    () =>
-      hotelTier
-        ? hotelFurniture(basePlan, hotelTier)
-        : withBuiltIns(basePlan, hostView?.tiers ?? ownedTiers(view)),
-    [view, hostView, hotelTier, basePlan],
-  );
+  const tiers = useMemo(() => {
+    if (hotelTier) return hotelFurniture(basePlan, hotelTier);
+    const own = hostView?.tiers ?? ownedTiers(view);
+    if (previewJob)
+      for (const l of previewJob.lines)
+        if (l.action !== 'extra') own.set(l.slot, Math.max(1, Math.min(4, l.tier)));
+    return withBuiltIns(basePlan, own);
+  }, [view, hostView, hotelTier, basePlan, previewJob]);
   const ownedKey = [...tiers.keys()].sort().join(',');
   const owned = useMemo(() => new Set(ownedKey ? ownedKey.split(',') : []), [ownedKey]);
   // Player feedback: more than one of a thing (a second speaker), each placed on its own.
   const extraList = hotelTier || hostView ? null : view.me.homeStyle?.extras;
-  const extraKeyList = (extraList ?? [])
-    .map((x) => `${extraKey(x.slot, x.id)}:${x.tier}`)
-    .join(',');
+  const extraKeyList = [
+    ...(extraList ?? []).map((x) => `${extraKey(x.slot, x.id)}:${x.tier}`),
+    // The designer's plan, seen before you accept it: its extras too.
+    ...(previewJob?.lines ?? [])
+      .filter((l) => l.action === 'extra')
+      .map((l, i) => `${extraKey(l.slot, `plan${i}`)}:${l.tier}`),
+  ].join(',');
   const extraTiers = useMemo(
     () =>
       new Map(
@@ -409,8 +430,13 @@ export function HomeScene({
             rooms: hostView.rooms ?? [],
             finishes: hostView.finishes ?? new Map<string, string>(),
           }
-        : homeExtrasOf(myHome),
-    [hostView, myHome],
+        : (() => {
+            const x = homeExtrasOf(myHome);
+            if (previewJob)
+              for (const l of previewJob.lines) if (l.finish) x.finishes.set(l.slot, l.finish);
+            return x;
+          })(),
+    [hostView, myHome, previewJob],
   );
   const [wallPlacing, setWallPlacing] = useState<(Divider & { label: string }) | null>(null);
   const movingWall = wallPlacing?.id ?? null;
@@ -420,12 +446,39 @@ export function HomeScene({
     [hotelTier, extras.walls, floor, basePlan, movingWall],
   );
   // A hotel room stays as the hotel laid it out.
-  const plan = useMemo(
+  // Designer luxury: a Designer-tier chandelier (and each extra one) hangs from the ceiling.
+  const hangKey = [
+    ...((tiers.get('lights') ?? 0) >= 4 ? ['lights'] : []),
+    ...extraKeys.filter((k) => slotOf(k) === 'lights' && (extraTiers.get(k) ?? 0) >= 4),
+  ].join(',');
+  // …and a Designer-tier gallery wall goes on a wall you can see.
+  const showKey = [
+    ...((tiers.get('art') ?? 0) >= 4 ? ['art'] : []),
+    ...extraKeys.filter((k) => slotOf(k) === 'art' && (extraTiers.get(k) ?? 0) >= 4),
+  ].join(',');
+  // (Kept the same object while nothing changes: what's drawn and walked keys on it.)
+  const walledPlan = useMemo(() => withDividers(basePlan, dividers), [basePlan, dividers]);
+  const hungPlan = useMemo(
     () =>
-      hotelTier
-        ? basePlan
-        : withPlacements(withDividers(basePlan, dividers), owned, placed, extraKeys),
-    [hotelTier, basePlan, owned, placed, dividers, extraKeys],
+      hangKey || showKey
+        ? {
+            ...walledPlan,
+            ...(hangKey ? { hanging: hangKey.split(',') } : {}),
+            ...(showKey ? { showcase: showKey.split(',') } : {}),
+          }
+        : walledPlan,
+    [walledPlan, hangKey, showKey],
+  );
+  // Round 3: a Designer home is arranged its city's way (the same flat, laid out differently).
+  const homeCity = view.here?.id ?? view.market.id;
+  const designer = [...tiers.values()].some((t) => t >= 4);
+  const arrangedPlan = useMemo(
+    () => (designer ? arrange(hungPlan, owned, arrangementFor(homeCity)) : hungPlan),
+    [designer, hungPlan, owned, homeCity],
+  );
+  const plan = useMemo(
+    () => (hotelTier ? basePlan : withPlacements(arrangedPlan, owned, placed, extraKeys)),
+    [hotelTier, basePlan, arrangedPlan, owned, placed, extraKeys],
   );
   /** What you own here, the extras that found a spot on this floor among it. */
   const ownedHere = useMemo(() => {
@@ -440,7 +493,18 @@ export function HomeScene({
   // Buy mode's Design tab: a floor or paint you're trying on.
   const [tryFinish, setTryFinish] = useState<HomeFinish | null>(null);
   // A plastered divider takes the walls' paint (player feedback: "not all the walls change").
-  const wallPaint = hotelTier || hostView ? null : (tryFinish ?? view.me.homeStyle?.chosen)?.wall;
+  const planFinish = useMemo<HomeFinish | null>(
+    () =>
+      previewJob
+        ? {
+            floors: { ...(view.me.homeStyle?.chosen.floors ?? {}), ...previewJob.floors },
+            wall: previewJob.wall ?? view.me.homeStyle?.chosen.wall ?? null,
+          }
+        : null,
+    [previewJob, view.me.homeStyle],
+  );
+  const wallPaint =
+    hotelTier || hostView ? null : (planFinish ?? tryFinish ?? view.me.homeStyle?.chosen)?.wall;
   const blockTier = blockOf(basePlan);
   const dividers3d = useMemo(
     () =>
@@ -549,28 +613,51 @@ export function HomeScene({
   );
 
   // ---- People
+  // A look changed on this device (a haircut) redraws you too.
+  useLookVersion();
   const meLook = avatarLook(view.me.background?.id, view.me.id, genderOf(view.me));
   const meStart = { x: plan.door.x, y: plan.door.y - 1 };
   const me = useRef<Person>(newPerson('me', view.me.name, meLook, meStart));
+  // Dressed anew while at home (the wardrobe, the creator): the 3D room reads it each frame.
+  useLayoutEffect(() => {
+    me.current.look = meLook;
+  });
   /** Round 7: the rest under way (held sit or lie) and how to get up from it. */
   const restRef = useRef<{ spot: 'seat' | 'bed'; label: string } | null>(null);
   const getUpRef = useRef<(() => Promise<void>) | null>(null);
-  const guestKey = hotelTier ? `hotel:${view.me.id}` : view.me.id;
-  const [guests, setGuests] = useState<Guest[]>(() => {
+  // Who's over. Your own home's guests are the server's (`view.me.homeGuests`:
+  // every visit has an end, player feedback "the friends are not leaving my
+  // house"); a hotel room's visitor and a friend's home you're in keep theirs here.
+  const [localGuests, setLocalGuests] = useState<Guest[]>(() => {
     // Your guests are back home, not in your hotel room: a friend from next door
     // comes in from the holiday's visit (the server's, below).
-    if (hotel) return [];
-    if (!hostView) return GUESTS.get(view.me.id) ?? [];
+    if (hotel || !hostView) return [];
     seenGuests.add(hostView.id); // The host is already home: seated, not walking in.
     return [{ personId: hostView.id, name: hostView.name }];
   });
+  const homeGuests = useGuestsHere(
+    hotel || hostView ? null : view.me.homeGuests,
+    hotel || hostView ? null : clockOf(view),
+  );
+  const guests: Guest[] = hotel || hostView ? localGuests : homeGuests;
+  const designerGender = view.me.designer?.designer.gender ?? null;
+  /** A guest's look (the designer's matches who they are). */
+  const lookOf = useCallback(
+    (personId: string) => guestLook(personId, designerGender),
+    [designerGender],
+  );
+  /** Guests on their way out: they walk to the door, then they're gone. */
+  const [leaving, setLeaving] = useState<Guest[]>([]);
   const guestPeople = useRef(new Map<string, Person>());
-  const guestSpots = useMemo(() => {
-    // Guests stay downstairs.
-    const g = floor === 0 ? plan : groundPlan;
-    const d = g.slots.dining?.interact ?? g.door;
-    return [g.seats[1] ?? d, g.seats[2] ?? d, g.seats[0] ?? d, d];
-  }, [plan, groundPlan, floor]);
+  /** Each guest's spot (a tile key), theirs while they stay (./guests.ts). */
+  const guestAt = useRef(new Map<string, string>());
+  /** Where you're headed (a tile key): nobody else takes it. */
+  const meTarget = useRef<string | null>(null);
+  /** Re-seat the guests (set below, once their spots are known). */
+  const placeRef = useRef<() => void>(() => {});
+  const leavingRef = useRef(new Set<string>());
+  /** Goodbyes you said yourself (no "said goodbye" note for those). */
+  const byeSaid = useRef(new Set<string>());
 
   /** Snap a person onto a seat (or stand next to it when it's free floor). */
   const seatAt = useCallback(
@@ -769,6 +856,12 @@ export function HomeScene({
         ? from
         : (pathTowards(grid, plan.door, from)?.at(-1) ?? plan.door);
       const path = pathTowards(grid, start, to) ?? [start];
+      if (p === me.current) {
+        // Your spot: a guest standing there gets up and finds another (./guests.ts).
+        const end = path[path.length - 1]!;
+        meTarget.current = key(end.x, end.y);
+        queueMicrotask(() => placeRef.current());
+      }
       if (reduceMotion()) {
         const end = path[path.length - 1]!;
         p.x = end.x;
@@ -791,27 +884,119 @@ export function HomeScene({
     [grid, plan, writePerson, bump],
   );
 
-  // Guests: spawn at the door and walk to a seat (or appear seated when reopening).
+  // ---- Guests' spots (./guests.ts): a sofa seat beside yours, else floor of
+  // their own; never yours, never the door, never where you're going.
+  const spotList = useMemo(() => {
+    const avoid = new Set<string>();
+    for (const s of Object.values(plan.slots)) avoid.add(key(s.interact.x, s.interact.y));
+    for (const s of Object.values(plan.fixtures)) if (s) avoid.add(key(s.interact.x, s.interact.y));
+    for (const d of plan.decor) avoid.add(key(d.spot.interact.x, d.spot.interact.y));
+    const front = (plan.slots.sofa ?? plan.fixtures.cushions)?.interact;
+    return guestSpotList(plan, grid, {
+      sofa: owned.has('sofa'),
+      avoid,
+      ...(front ? { front } : {}),
+    });
+  }, [plan, grid, owned]);
+  /** Tiles a guest can't have: where you are, where you're going, your seat. */
+  const mine = useCallback(() => {
+    const p = me.current;
+    const out = new Set([key(Math.round(p.x), Math.round(p.y))]);
+    if (meTarget.current) out.add(meTarget.current);
+    return out;
+  }, []);
+  /** Send a guest to their spot: seated there (reopening), or walking over. */
+  const goTo = useCallback(
+    (p: Person, s: GuestSpot, instant: boolean) => {
+      const sit = () => {
+        if (s.sit) seatAt(p, s);
+        else {
+          p.x = s.x;
+          p.y = s.y;
+          p.pose = 'stand';
+          p.at = undefined;
+          p.tile = key(s.x, s.y);
+        }
+        p.seat = undefined;
+        writePerson(p);
+        bump(p);
+        api3d.current?.wake();
+      };
+      if (instant) return sit();
+      walk(p, s, sit);
+    },
+    [seatAt, walk, writePerson, bump],
+  );
+  /** Everyone to a spot of their own (anyone whose spot changed gets up and goes). */
+  const placeGuests = useCallback(() => {
+    if (floorRef.current !== 0) return;
+    const map = guestPeople.current;
+    const ids = [...map.keys()].filter((id) => !leavingRef.current.has(id));
+    const got = assignSpots(guestAt.current, ids, spotList, mine());
+    for (const id of ids) {
+      const s = got.get(id);
+      const p = map.get(id)!;
+      if (!s) continue;
+      const k = key(s.x, s.y);
+      if (guestAt.current.get(id) === k) continue;
+      guestAt.current.set(id, k);
+      const fresh = !seenGuests.has(id);
+      seenGuests.add(id);
+      goTo(p, s, !fresh && p.path.length === 0 && p.tile === key(plan.door.x, plan.door.y));
+    }
+  }, [spotList, mine, goTo, plan]);
+  useEffect(() => {
+    placeRef.current = placeGuests;
+  });
+  const markLeaving = useCallback((g: Guest, on: boolean) => {
+    setLeaving((xs) => [...xs.filter((x) => x.personId !== g.personId), ...(on ? [g] : [])]);
+  }, []);
+  // Guests: spawn at the door and walk to their spot (or appear there when reopening).
   useEffect(() => {
     if (floor !== 0) return;
     const map = guestPeople.current;
-    guests.forEach((g, n) => {
-      if (map.has(g.personId)) return;
-      const p = newPerson(`guest:${g.personId}`, g.name, guestLook(g.personId), plan.door);
-      map.set(g.personId, p);
-      const seat = guestSpots[n % guestSpots.length]!;
-      if (seenGuests.has(g.personId)) seatAt(p, seat);
-      else {
-        seenGuests.add(g.personId);
-        walk(p, seat, () => {
-          seatAt(p, seat);
-          writePerson(p);
-          bump(p);
-        });
-      }
-      bump(p);
-    });
-  }, [guests, guestSpots, plan, floor, seatAt, walk, writePerson, bump]);
+    for (const g of guests) {
+      if (map.has(g.personId)) continue;
+      if (leavingRef.current.delete(g.personId)) markLeaving(g, false);
+      map.set(g.personId, newPerson(`guest:${g.personId}`, g.name, lookOf(g.personId), plan.door));
+    }
+    placeGuests();
+    for (const p of map.values()) bump(p);
+  }, [guests, plan, floor, placeGuests, bump, markLeaving, lookOf]);
+  // Someone's visit is over (their time, your goodbye, the designer's job done):
+  // they walk out of the front door, and are gone.
+  const prevGuests = useRef<Guest[]>(guests);
+  useEffect(() => {
+    const was = prevGuests.current;
+    prevGuests.current = guests;
+    const gone = was.filter((g) => !guests.some((x) => x.personId === g.personId));
+    if (!gone.length) return;
+    const told: string[] = [];
+    for (const g of gone) {
+      guestAt.current.delete(g.personId);
+      const p = guestPeople.current.get(g.personId);
+      if (!byeSaid.current.delete(g.personId) && !hotelTier && !hostView)
+        told.push(g.name.split(' ')[0]!);
+      if (!p) continue;
+      leavingRef.current.add(g.personId);
+      markLeaving(g, true);
+      const out = () => {
+        guestPeople.current.delete(g.personId);
+        leavingRef.current.delete(g.personId);
+        seenGuests.delete(g.personId);
+        markLeaving(g, false);
+        api3d.current?.wake();
+      };
+      if (floorRef.current !== 0 || reduceMotion()) out();
+      else walk(p, plan.door, out);
+    }
+    if (told.length)
+      toast(
+        told.length === 1
+          ? t('{name} said goodbye and went home.', { name: told[0]! })
+          : t('{names} said goodbye and went home.', { names: told.join(', ') }),
+      );
+  }, [guests, hotelTier, hostView, markLeaving, walk, plan, toast]);
 
   // ---- Interaction state
   const [menuState, setMenuState] = useState<{ obj: Obj; at: { x: number; y: number } } | null>(
@@ -833,7 +1018,9 @@ export function HomeScene({
       at: { x: (ox - c.x) * zoom + size.w / 2, y: (oy - c.y) * zoom + size.h / 2 },
     });
   };
-  const [sheet, setSheet] = useState<'edit' | 'invite' | 'buy' | 'party' | null>(null);
+  const [sheet, setSheet] = useState<
+    'edit' | 'invite' | 'buy' | 'party' | 'guests' | 'designer' | null
+  >(null);
   // The penthouse balcony's skyline, in 3D.
   const [sky, setSky] = useState(false);
   const [ring, setRing] = useState<{ x: number; y: number; n: number } | null>(null);
@@ -859,7 +1046,7 @@ export function HomeScene({
   // Buy all: the things bought, placed in turn once each is put down.
   const [placeQueue, setPlaceQueue] = useState<{ slot: string; label: string; tier: number }[]>([]);
   const finish3d: HomeFinish | null =
-    hotelTier || hostView ? null : (tryFinish ?? view.me.homeStyle?.chosen ?? null);
+    hotelTier || hostView ? null : (planFinish ?? tryFinish ?? view.me.homeStyle?.chosen ?? null);
   const ghost: Ghost | null = useMemo(() => {
     if (!placing) return null;
     const slot = slotOf(placing.slot);
@@ -1596,23 +1783,92 @@ export function HomeScene({
     return () => window.removeEventListener('keydown', on);
   }, []);
 
+  // A hotel room's visitor (the server's holiday visit, below): kept here.
   const addGuest = (g: Guest) => {
-    setGuests((xs) => {
-      const next = [...xs.filter((x) => x.personId !== g.personId), g].slice(-MAX_GUESTS);
-      GUESTS.set(guestKey, next);
-      for (const id of guestPeople.current.keys())
-        if (!next.some((x) => x.personId === id)) guestPeople.current.delete(id);
-      return next;
-    });
+    setLocalGuests((xs) => [...xs.filter((x) => x.personId !== g.personId), g].slice(-MAX_GUESTS));
   };
   const dropGuest = (personId: string) => {
-    setGuests((xs) => {
-      const next = xs.filter((x) => x.personId !== personId);
-      GUESTS.set(guestKey, next);
-      guestPeople.current.delete(personId);
-      seenGuests.delete(personId);
-      return next;
-    });
+    byeSaid.current.add(personId);
+    setLocalGuests((xs) => xs.filter((x) => x.personId !== personId));
+  };
+  /** Say goodbye to one guest, or ask everyone to leave (the visit ends on the server). */
+  const sayGoodbye = async (personId?: string) => {
+    const ids = personId ? [personId] : guests.map((g) => g.personId);
+    for (const id of ids) byeSaid.current.add(id);
+    const r = await send<{ message?: string }>(
+      { type: 'home.guests.leave', ...(personId ? { personId } : {}) },
+      (x) => (x?.message ? tx(x.message) : null),
+    );
+    if (!r) for (const id of ids) byeSaid.current.delete(id);
+    setSheet(null);
+  };
+  // Going out: your guests see themselves out if you're gone a while (the server's
+  // `away`: what's left of their visit is cut short; back soon, they're still there).
+  const awayRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    awayRef.current = () => {
+      if (!hotelTier && !hostView && homeGuests.length)
+        void send({ type: 'home.guests.leave', away: true });
+    };
+  });
+  useEffect(() => () => awayRef.current(), []);
+
+  // ---- The interior designer (./DesignerSheet.tsx, the engine's designer.ts).
+  /** Your rooms (for their floors) and what the home comes with (not bought again). */
+  const designerAsk = useMemo(() => {
+    const rooms = [
+      ...new Set(
+        floors.flatMap((f, i) =>
+          f.rooms
+            .filter((r) => !r.open && r.id !== 'balcony' && r.id !== 'terrace')
+            .map((r) => `${f.level ?? i}:${r.id}`),
+        ),
+      ),
+    ].slice(0, 12);
+    const fitted = Object.fromEntries(withBuiltIns(floors[0]!, new Map()));
+    return { rooms, fitted };
+  }, [floors]);
+  const proposeDesign = async (o: {
+    style: StyleId;
+    budget: BudgetId;
+    keep: boolean;
+    reroll?: boolean;
+    instalments?: boolean;
+  }) => {
+    setDesignPreview(false);
+    await send(
+      {
+        type: 'home.designer.propose',
+        style: o.style,
+        budget: o.budget,
+        keep: o.keep,
+        rooms: designerAsk.rooms,
+        fitted: designerAsk.fitted,
+        ...(o.reroll ? { reroll: true } : {}),
+        ...(o.instalments ? { instalments: true } : {}),
+      },
+      (r: { message?: string }) => (r?.message ? tx(r.message) : null),
+    );
+  };
+  const acceptDesign = async () => {
+    const r = await send<{ message?: string; spent?: number; paidNow?: number }>(
+      { type: 'home.designer.accept' },
+      (x) => (x?.message ? tx(x.message) : null),
+    );
+    if (!r) return;
+    setDesignPreview(false);
+    setSheet(null);
+    // (On instalments, what left your account today: the deposit and the fee.)
+    const paid = r.paidNow ?? r.spent;
+    if (paid) float([{ text: `−${money(paid, cur)}`, tone: 'money' }]);
+  };
+  const declineDesign = async () => {
+    const id = designJob?.designer.id;
+    if (id) byeSaid.current.add(id);
+    const r = await send({ type: 'home.designer.decline' });
+    if (!r && id) byeSaid.current.delete(id);
+    setDesignPreview(false);
+    setSheet(null);
   };
 
   // ---- A holiday in the same hotel: your friend's avatar at their door in
@@ -1743,7 +1999,9 @@ export function HomeScene({
       const p = me.current;
       p.x = plan.door.x;
       p.y = plan.door.y - 1;
-      walk(p, guestSpots[1] ?? guestSpots[0]!);
+      // The host has the first spot; you take the next.
+      const s = spotList[1] ?? spotList[0];
+      walk(p, s ?? plan.door);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the visitor changes
   }, [visitorId]);
@@ -1788,10 +2046,10 @@ export function HomeScene({
   // ---- Draw order
   const people = [
     { id: 'me', name: view.me.name, look: meLook, base: meStart.y + 0.72 },
-    ...(floor === 0 ? guests : []).map((g) => ({
+    ...(floor === 0 ? [...guests, ...leaving] : []).map((g) => ({
       id: `guest:${g.personId}`,
       name: g.name,
-      look: guestLook(g.personId),
+      look: lookOf(g.personId),
       base: plan.door.y + 0.72,
     })),
   ];
@@ -1930,8 +2188,12 @@ export function HomeScene({
               fill="#000"
               opacity="0.16"
             />
-            <g className="city-avatar">
-              <AvatarFigure look={p.look} />
+            {/* Standing (or walking), and sitting: the pose shows the one that fits (home.css). */}
+            <g className="city-avatar home-fig-stand">
+              <PersonSprite look={p.look} angle="three-quarter" flip shadow={false} />
+            </g>
+            <g className="home-fig-sit">
+              <PersonSprite look={p.look} pose="sit" angle="three-quarter" flip shadow={false} />
             </g>
             {/* Round 7e: lying down (Lite): under the covers, the head on the pillow. */}
             <g className="home-covers" aria-hidden="true">
@@ -1980,16 +2242,19 @@ export function HomeScene({
         ...(o.model ? { model: o.model } : {}),
         ...(o.ry !== undefined ? { ry: o.ry } : {}),
         ...(o.outdoor ? { outdoor: true } : {}),
-        // Shop note: the finish you bought it in.
-        ...(o.slot && o.id === o.slot && extras.finishes.get(o.slot)
+        // Shop note: the finish you bought it in (designer luxury: a Designer-tier extra
+        // takes its first one's, so the set matches).
+        ...(o.slot &&
+        (o.id === o.slot || (extraTiers.get(o.id) ?? 0) >= 4) &&
+        extras.finishes.get(o.slot)
           ? {
               finish:
-                OPTION_GROUPS.woodFinish.options.find((x) => x.id === extras.finishes.get(o.slot!))
+                OPTION_GROUPS.luxeFinish.options.find((x) => x.id === extras.finishes.get(o.slot!))
                   ?.swatch ?? undefined,
             }
           : {}),
       })),
-    [objects, tiers, extras.finishes],
+    [objects, tiers, extras.finishes, extraTiers],
   );
   const people3d = useCallback((): Home3DPerson[] => {
     const out: Home3DPerson[] = [];
@@ -2225,6 +2490,7 @@ export function HomeScene({
           data-home-grid=""
           data-w={plan.w}
           data-h={plan.h}
+          data-door={key(plan.door.x, plan.door.y)}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
@@ -2524,16 +2790,77 @@ export function HomeScene({
           />
         )}
       </div>
+      {previewJob && !sheet && (
+        <div className="home-preview-bar" role="status" data-designer-previewing="">
+          <span>
+            {previewJob.finance
+              ? t('The designer’s plan: {amount} today, then {monthly} a month', {
+                  amount: money(previewJob.finance.deposit + previewJob.fee, cur),
+                  monthly: money(previewJob.finance.monthly, cur),
+                })
+              : t('The designer’s plan: {amount}', { amount: money(previewJob.total, cur) })}
+          </span>
+          <Button
+            size="sm"
+            disabled={busy}
+            data-designer-accept=""
+            onClick={() => void acceptDesign()}
+          >
+            {t('Accept')}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setDesignPreview(false);
+              setSheet('designer');
+            }}
+          >
+            {t('Back')}
+          </Button>
+        </div>
+      )}
       {/* Round 7: the van per order, "Unpack all" (then straight to placing). */}
       {!hotelTier && <DeliveryBanner owner={placeOwner} />}
-      {/* The room's buttons: a rail of icons on the right, the rest behind ⋯
-          (out of the way while you place something). */}
+      {/* The room's buttons (round 3, "these buttons are distracting"): like
+          the map, only the essentials show (Go out; a hotel's Sleep and
+          Freshen up), and everything else waits behind ⋯ in a compact panel,
+          the most used first (out of the way while you place something). */}
       {!placing && !wallPlacing && !naming && (
         <HudRail
           label={hotelTier ? t('Hotel room actions') : t('Home actions')}
           className="home-rail"
+          grid={!hotelTier}
           extras={
             <>
+              {!hotelTier && !hostView && (
+                <HudButton
+                  icon="cart"
+                  label={t('Buy')}
+                  aria-haspopup="dialog"
+                  onClick={() => setSheet('buy')}
+                />
+              )}
+              {!hotelTier && !hostView && view.me.shop && (
+                <HudButton
+                  label={t('Shop')}
+                  data-action="shop-online"
+                  aria-haspopup="dialog"
+                  onClick={() => setShopAll(true)}
+                >
+                  <span aria-hidden="true">🛍️</span>
+                </HudButton>
+              )}
+              {is3d && !hotelTier && (
+                <HudButton
+                  icon="eye"
+                  label={t('Look around')}
+                  data-action="look-around"
+                  data-looking={looking ? '1' : '0'}
+                  aria-pressed={looking}
+                  onClick={toggleLook}
+                />
+              )}
               {hotelTier && balcony && (
                 <HudButton
                   label={t('Balcony')}
@@ -2552,7 +2879,7 @@ export function HomeScene({
                   onClick={() => setHotelMore(true)}
                 />
               )}
-              {is3d && hotelTier && (
+              {is3d && (
                 <HudButton
                   icon="rotate"
                   label={t('Turn')}
@@ -2594,6 +2921,20 @@ export function HomeScene({
                   aria-haspopup="dialog"
                   onClick={() => openPlay({ venue: `home:${placeOwner}`, name: homeName })}
                 />
+              )}
+              {!hotelTier && !hostView && view.me.designer && (
+                <HudButton
+                  label={t('Hire a designer')}
+                  name={t('Designer')}
+                  data-action="designer"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setDesignPreview(false);
+                    setSheet('designer');
+                  }}
+                >
+                  <span aria-hidden="true">🎨</span>
+                </HudButton>
               )}
               {!hotelTier && !hostView && (
                 <HudButton
@@ -2640,7 +2981,18 @@ export function HomeScene({
               onClick={onClose}
             />
           )}
-          {hotelTier ? (
+          {!hotelTier && !hostView && guests.length > 0 && (
+            <HudButton
+              icon="wave"
+              label={guests.length > 1 ? t('Ask everyone to leave') : t('Say goodbye')}
+              name={t('Say goodbye')}
+              badge={guests.length}
+              data-action="say-goodbye"
+              aria-haspopup="dialog"
+              onClick={() => setSheet('guests')}
+            />
+          )}
+          {hotelTier && (
             <>
               <HudButton
                 label={t('Sleep')}
@@ -2659,44 +3011,14 @@ export function HomeScene({
                 <span aria-hidden="true">🚿</span>
               </HudButton>
             </>
-          ) : (
-            !hostView && (
-              <>
-                <HudButton
-                  icon="cart"
-                  label={t('Buy')}
-                  aria-haspopup="dialog"
-                  onClick={() => setSheet('buy')}
-                />
-                {view.me.shop && (
-                  <HudButton
-                    label={t('Shop')}
-                    data-action="shop-online"
-                    aria-haspopup="dialog"
-                    onClick={() => setShopAll(true)}
-                  >
-                    <span aria-hidden="true">🛍️</span>
-                  </HudButton>
-                )}
-              </>
-            )
           )}
-          {is3d && !hotelTier && (
-            <HudButton
-              icon="rotate"
-              label={t('Turn')}
-              data-action="turn"
-              onClick={() => {
-                endLook();
-                api3d.current?.turn(1);
-              }}
-            />
-          )}
-          {is3d && (
+          {/* A hotel room keeps Look around in view (its rail is short). A
+              home's is in the panel, and while it turns a Stop shows here. */}
+          {is3d && (hotelTier || looking) && (
             <HudButton
               icon="eye"
-              label={t('Look around')}
-              data-action="look-around"
+              label={hotelTier ? t('Look around') : t('Stop looking around')}
+              data-action={hotelTier ? 'look-around' : 'stop-look'}
               data-looking={looking ? '1' : '0'}
               aria-pressed={looking}
               onClick={toggleLook}
@@ -2866,6 +3188,32 @@ export function HomeScene({
                 }}
                 onContacts={() => setSheet('invite')}
               />
+            ) : sheet === 'guests' ? (
+              <GuestsList
+                guests={guests}
+                look={lookOf}
+                busy={busy}
+                onBye={(id) => void sayGoodbye(id)}
+                onAll={() => void sayGoodbye()}
+              />
+            ) : sheet === 'designer' && view.me.designer ? (
+              <DesignerSheet
+                designer={view.me.designer}
+                look={lookOf(view.me.designer.designer.id)}
+                cur={cur}
+                busy={busy}
+                onPropose={(o) => void proposeDesign(o)}
+                onAccept={() => void acceptDesign()}
+                onDecline={() => void declineDesign()}
+                onPreview={() => {
+                  setDesignPreview(true);
+                  setSheet(null);
+                }}
+                onHomes={() => {
+                  setSheet(null);
+                  openPhone({ app: 'homes' });
+                }}
+              />
             ) : sheet === 'edit' ? (
               <EditList
                 comfort={(view.me as unknown as { home?: { comfort?: number } }).home?.comfort ?? 0}
@@ -2907,12 +3255,72 @@ export function HomeScene({
   );
 }
 
-const sheetTitle = (s: 'edit' | 'invite' | 'party') =>
+const sheetTitle = (s: 'edit' | 'invite' | 'party' | 'guests' | 'designer') =>
   s === 'edit'
     ? t('Furnish your home')
     : s === 'party'
       ? t('Host a party')
-      : t('Invite someone over');
+      : s === 'guests'
+        ? t('Who’s over')
+        : s === 'designer'
+          ? t('Interior designer')
+          : t('Invite someone over');
+
+/** Who's over, each with a goodbye, and everyone at once. */
+function GuestsList({
+  guests,
+  look,
+  busy,
+  onBye,
+  onAll,
+}: {
+  guests: { personId: string; name: string; kind?: string }[];
+  look: (personId: string) => AvatarLook;
+  busy: boolean;
+  onBye: (personId: string) => void;
+  onAll: () => void;
+}) {
+  return (
+    <div className="home-sheet-body">
+      <div className="home-guests-list" role="list">
+        {guests.map((g) => (
+          <div
+            key={g.personId}
+            className="home-guest-row"
+            role="listitem"
+            data-guest-row={g.personId}
+          >
+            <PersonPortraitOf look={look(g.personId)} size={36} />
+            <span>
+              <b>{g.name}</b>
+              <small>{g.kind === 'designer' ? t('Interior designer') : t('Over at yours')}</small>
+            </span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={busy}
+              data-bye={g.personId}
+              onClick={() => onBye(g.personId)}
+            >
+              {t('Say goodbye')}
+            </button>
+          </div>
+        ))}
+      </div>
+      {guests.length > 1 && (
+        <button
+          type="button"
+          className="btn btn-primary btn-block"
+          disabled={busy}
+          data-bye-all=""
+          onClick={onAll}
+        >
+          {t('Ask everyone to leave')}
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** Where a "+" sits: the spot's centre, or its corner when something else stands there. */
 function plusAt(o: Obj): string {
@@ -3553,6 +3961,7 @@ function PartyList({
   onInvite: (ids: string[]) => void;
   onContacts: () => void;
 }) {
+  const players = useView().view.players;
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const toggle = (id: string) =>
     setPicked((s) => {
@@ -3578,7 +3987,15 @@ function PartyList({
               aria-pressed={picked.has(p.id)}
               onClick={() => toggle(p.id)}
             >
-              <span aria-hidden="true">{picked.has(p.id) ? '✅' : '🧑'}</span>
+              <span className="home-row-face" aria-hidden="true">
+                <PersonPortrait
+                  id={p.id}
+                  bg={players.find((x) => x.id === p.id)?.backgroundId}
+                  gender={players.find((x) => x.id === p.id)?.gender}
+                  size={36}
+                />
+                {picked.has(p.id) && <b className="home-row-tick">✓</b>}
+              </span>
               <span>
                 <b>{p.name}</b>
                 <small>{t('Player in town')}</small>
@@ -3644,7 +4061,13 @@ function InviteList({
               disabled={busy || done}
               onClick={() => onInvite(p.personId, p.name)}
             >
-              <span aria-hidden="true">{p.contact ? '👤' : '💼'}</span>
+              <span className="home-row-face" aria-hidden="true">
+                <PersonPortrait
+                  id={p.personId}
+                  bg={p.contact ? undefined : 'b-finance'}
+                  size={36}
+                />
+              </span>
               <span>
                 <b>{p.name}</b>
                 <small>{p.sub || (p.contact ? t('Contact') : t('In town'))}</small>

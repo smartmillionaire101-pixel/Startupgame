@@ -326,6 +326,7 @@ export function Sheet({
   title,
   sub,
   className,
+  tall,
   onClose,
   children,
 }: {
@@ -334,6 +335,12 @@ export function Sheet({
   sub?: string;
   /** Extra class on the panel (`sheet-convo`: the wide two-column conversation panel). */
   className?: string;
+  /**
+   * A list to pick from (features, candidates): on a phone the panel opens at
+   * its full height straight away and the list scrolls inside it, instead of
+   * sizing itself to whatever has laid out so far (feedback 7).
+   */
+  tall?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -352,7 +359,7 @@ export function Sheet({
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div
-        className={className ? `sheet ${className}` : 'sheet'}
+        className={['sheet', tall && 'sheet-tall', className].filter(Boolean).join(' ')}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -420,7 +427,7 @@ const TOAST_ICON: Record<'ok' | 'error' | 'info', IconName> = {
 };
 
 export function Toasts() {
-  const { toasts } = useGame();
+  const { toasts, send } = useGame();
   return (
     <div className="toasts" aria-live="polite">
       {toasts.map((x) => (
@@ -429,6 +436,16 @@ export function Toasts() {
             <Icon name={TOAST_ICON[x.tone]} size={16} />
           </span>
           <span>{x.text}</span>
+          {x.action && (
+            <button
+              type="button"
+              className="toast-action"
+              data-toast-action=""
+              onClick={() => void send(x.action!.command, x.action!.okText)}
+            >
+              {x.action.label}
+            </button>
+          )}
         </div>
       ))}
     </div>
@@ -979,6 +996,7 @@ export function HudButton({
 export function HudRail({
   label,
   extras,
+  grid = false,
   children,
   className,
   ...rest
@@ -986,6 +1004,11 @@ export function HudRail({
   label: string;
   /** Behind ⋯ (none: no ⋯). */
   extras?: ReactNode;
+  /**
+   * ⋯ opens a compact panel of icons with their names under them (a home's
+   * many actions), instead of a tall column with names beside.
+   */
+  grid?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -1028,7 +1051,7 @@ export function HudRail({
   return (
     <div
       {...rest}
-      className={`hud-rail${open ? ' is-open' : ''}${tall ? ' is-tall' : ''}${className ? ` ${className}` : ''}`}
+      className={`hud-rail${open ? ' is-open' : ''}${tall ? ' is-tall' : ''}${grid ? ' is-grid' : ''}${className ? ` ${className}` : ''}`}
       role="group"
       aria-label={label}
       data-hud-rail=""

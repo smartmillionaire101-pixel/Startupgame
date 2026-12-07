@@ -1,0 +1,221 @@
+/* The interior designer's sheet (DesignerSheet.tsx). */
+.designer-who {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.designer-who > span {
+  display: grid;
+}
+.designer-who small,
+.designer-style small,
+.designer-budget small,
+.designer-lines small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.designer fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.designer legend {
+  font-weight: 600;
+  font-size: 0.85rem;
+  margin-bottom: 0.25rem;
+}
+.designer-styles {
+  grid-template-columns: 1fr 1fr;
+}
+.designer-budgets {
+  grid-template-columns: 1fr 1fr;
+}
+.designer-style,
+.designer-budget {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.5rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2, var(--surface));
+  cursor: pointer;
+}
+.designer-style > span:last-child,
+.designer-budget > span:last-child {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+.designer-style input,
+.designer-budget input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.designer-style:has(input:checked),
+.designer-budget:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.designer-style:has(input:focus-visible),
+.designer-budget:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.designer-swatch {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 1px solid rgb(0 0 0 / 0.15);
+}
+.designer-keep {
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
+  font-size: 0.85rem;
+}
+.designer-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+  max-height: 34vh;
+  overflow: auto;
+}
+.designer-lines li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.1rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.86rem;
+}
+.designer-lines li > span:first-child {
+  display: grid;
+  min-width: 0;
+}
+.designer-price {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.designer-sums {
+  margin: 0;
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.86rem;
+}
+.designer-sums > div {
+  display: flex;
+  justify-content: space-between;
+}
+.designer-sums dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.designer-total {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.designer-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+.home-guests-list {
+  display: grid;
+  gap: 0.4rem;
+}
+.home-guest-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.home-guest-row > span {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+.home-guest-row small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+/* Clear of the room's rail of buttons down the right. */
+.home-preview-bar {
+  position: absolute;
+  left: 12px;
+  right: 84px;
+  flex-wrap: wrap;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  font-size: 0.85rem;
+}
+/* The bottom bar floats over the room: these sheets end above it, and start
+   below both rows of the HUD's pills (the time and money, then the goal and
+   the bell), so the designer's name and the sheet's top are never under them. */
+.home-sheet:has(.designer),
+.home-sheet:has(.home-guests-list) {
+  max-height: calc(100% - var(--nav-h, 0px) - var(--hud-scene-top2, 72px) - 8px);
+  margin-bottom: var(--nav-h, 0px);
+}
+.home-preview-bar > span {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.designer-city {
+  font-weight: 500;
+  color: var(--muted);
+}
+/* The city's own style: a longer story, the full width. */
+.designer-style[data-designer-style='local'] {
+  grid-column: 1 / -1;
+}
+/* Designer luxury: your cash on each budget, the fit, paying in instalments. */
+.designer-cash {
+  font-weight: 600;
+  color: var(--text, inherit) !important;
+}
+.designer-fit {
+  color: var(--accent) !important;
+}
+.designer-pay {
+  grid-template-columns: 1fr 1fr;
+}
+.designer-finance {
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+}
+.designer-finance small {
+  font-size: 0.74rem;
+  line-height: 1.3;
+}
+.designer-outgrown {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+  padding: 0.45rem 0.55rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.designer-outgrown p {
+  margin: 0;
+}

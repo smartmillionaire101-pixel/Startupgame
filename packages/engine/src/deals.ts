@@ -11,7 +11,15 @@ import { afterRound, proRataBefore } from './fundops.js';
 import { afterTerms } from './dealcraft.js';
 import { joinAccelerator } from './institutions.js';
 import { ensure, fail } from './errors.js';
-import { achieve, adjustTrust, holderAccount, getCompany, getMarket, notify } from './helpers.js';
+import {
+  achieve,
+  adjustTrust,
+  holderAccount,
+  getCompany,
+  getMarket,
+  notify,
+  publish,
+} from './helpers.js';
 import { newId } from './ids.js';
 import { account, pay, payExact, costIn, transfer } from './ledger.js';
 import { clamp } from './math.js';
@@ -38,8 +46,8 @@ import { contractFlags, startContract } from './marketplace.js';
 import { openVote, requiresVote } from './governance.js';
 import { assertCanLend, playerBankHolderId } from './banks.js';
 import { executePlayerAcquisition } from './acquisitions.js';
-import { exitFounderFinance } from './founderfinance.js';
-import { exitsOn } from './releases.js';
+import { exitFounderFinance, repayFromRound } from './founderfinance.js';
+import { exitsOn, founderExitsOn } from './releases.js';
 import { recordRealised } from './exits.js';
 
 const DEAL_LIFETIME_MONTHS = 2;
@@ -624,6 +632,8 @@ export function executeDeal(world: World, d: DealCard, by: Id, opts: { approved?
       c.lastRound = t.stage;
       c.lastRaiseMonth = m.month;
       c.raising = false;
+      // Founder exits: part of the new money repays founder loans (shown in the terms).
+      repayFromRound(world, c, t.amount, m.month);
       // Board composition changes with each round (§9).
       if (t.boardSeat && !c.board.includes(holderId)) c.board.push(holderId);
       if (t.vetoOnSale && !c.vetoes.includes(holderId)) c.vetoes.push(holderId);
@@ -751,7 +761,11 @@ export function executeDeal(world: World, d: DealCard, by: Id, opts: { approved?
     }
     case 'acquisition': {
       if (t.buyerCompanyId) executePlayerAcquisition(world, d, t);
-      else settleExit(world, c, t.price, t.buyer, 'acquired');
+      else {
+        // Founder exits: a strategic's retention package for the founders (income, taxed).
+        if (founderExitsOn(world) && t.retention) payRetention(world, c, t.retention, t.buyer);
+        settleExit(world, c, t.price, t.buyer, 'acquired');
+      }
       break;
     }
   }
@@ -774,6 +788,8 @@ export function settleExit(
   // Founder loans, the reserve and an open Friends & Family round are settled
   // first (only companies that used them: older saves are untouched).
   const hasNew = !!c.reserve || Object.keys(c.founderLoans ?? {}).length > 0 || !!world.ffRounds;
+  const proceedsIn = proceeds;
+  const loansBefore = { ...(c.founderLoans ?? {}) };
   if (hasNew) proceeds = exitFounderFinance(world, c, proceeds, m.ext.lps, m.month);
   const lines = waterfall(c.capTable, proceeds);
   for (const line of lines) {
@@ -830,7 +846,99 @@ export function settleExit(
   c.status = status;
   c.closedMonth = m.month;
   c.forSale = false;
+  if (founderExitsOn(world)) afterSale(world, c, proceedsIn, loansBefore, buyer, lines);
   return lines;
+}
+
+/** A retention package from an AI buyer: shared by the human founders, income tax withheld. */
+function payRetention(world: World, c: Company, amount: number, buyer: string) {
+  const m = getMarket(world, c.market);
+  const founders = c.founderIds.map((id) => world.players[id]).filter((p) => p && !p.ai);
+  if (!founders.length) return;
+  const each = Math.floor(amount / founders.length);
+  for (const f of founders) {
+    const tax = Math.round(each * m.data.tax.personalIncome);
+    transfer(world, m.ext.lps, m.ext.tax, tax, 'Retention package tax (withheld)', m.month);
+    pay(
+      world,
+      m.ext.lps,
+      f!.accounts.local,
+      each - tax,
+      `Retention package from ${buyer}`,
+      m.month,
+      'move',
+    );
+  }
+}
+
+/**
+ * Founder exits, after a sale: other bids lapse, each human holder gets an
+ * exit record and the founders hear what they got; the news reports it.
+ */
+function afterSale(
+  world: World,
+  c: Company,
+  price: number,
+  loansBefore: Record<Id, number>,
+  buyer: string,
+  lines: WaterfallLine[],
+) {
+  const m = getMarket(world, c.market);
+  for (const d of Object.values(world.deals)) {
+    if (d.companyId !== c.id || d.status !== 'open') continue;
+    d.status = 'withdrawn';
+    d.history.push({
+      month: m.month,
+      by: 'system',
+      action: 'withdraw',
+      summary: `${c.name} was sold.`,
+    });
+  }
+  const loanRepaid = (id: Id) => loansBefore[id] ?? 0;
+  for (const line of lines) {
+    const p = world.players[line.holderId];
+    if (!p || p.ai) continue;
+    const pos = world.positions[`${p.id}:${c.id}`];
+    const tax = Math.max(
+      0,
+      Math.round((line.total - (pos?.invested ?? 0)) * m.data.tax.capitalGains),
+    );
+    const founder = c.founderIds.includes(p.id);
+    (p.exits ??= []).push({
+      companyId: c.id,
+      name: c.name,
+      buyer,
+      month: m.month,
+      currency: m.data.currency,
+      price,
+      received: line.total,
+      tax,
+      loanRepaid: loanRepaid(p.id),
+      founder,
+    });
+    if (founder)
+      notify(world, p.id, {
+        month: m.month,
+        kind: 'milestone',
+        text: `You sold ${c.name} to ${buyer} for ${formatMoney(price, m.data.currency)}. You get ${formatMoney(line.total - tax + loanRepaid(p.id), m.data.currency)} after preferences and tax; it's in your personal account. ${c.name} is no longer yours.`,
+        ref: { kind: 'company', id: c.id },
+      });
+  }
+  const outlet = m.outlets.find((o) => o.type === 'national');
+  if (!c.ai)
+    publish(world, {
+      market: c.market,
+      month: m.month,
+      outletId: outlet?.id ?? 'national',
+      outletName: outlet?.name ?? 'National desk',
+      kind: 'feature',
+      alert: `${buyer} buys ${c.name}.`,
+      headline: `${buyer} acquires ${c.name}`,
+      body: `${buyer} bought ${c.name}, a ${c.industry} startup, for ${formatMoney(price, m.data.currency)}.`,
+      starDelta: 0.1,
+      verified: true,
+      subject: { kind: 'company', id: c.id },
+    });
 }
 
 export function expireDeals(world: World, market: string) {

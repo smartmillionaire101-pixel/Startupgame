@@ -12,8 +12,33 @@ export type TabId =
   'city' | 'home' | 'company' | 'money' | 'deals' | 'portfolio' | 'bank' | 'news' | 'me';
 
 /** The Company screen's tabs (screens/Company.tsx). */
-type CompanySection =
-  'product' | 'roadmap' | 'sales' | 'customers' | 'team' | 'suppliers' | 'board' | 'rules';
+export type CompanySection =
+  | 'product'
+  | 'roadmap'
+  | 'sales'
+  | 'customers'
+  | 'branches'
+  | 'team'
+  | 'suppliers'
+  | 'board'
+  | 'rules'
+  | 'sell';
+
+/**
+ * What to show once a Company section opens (round 4: a step's "Do it now"
+ * on the Company screen itself only scrolled to the top): the section is
+ * scrolled into view, with what the step asks of you at its top.
+ */
+export interface CompanyFocus {
+  /** A founder stage step (its task id) to explain at the top of the section. */
+  step?: string;
+  /** A part of the section to scroll to and flash: `[data-company-focus="…"]`. */
+  anchor?: string;
+  /** Roadmap: a feature a customer needs (its id), shown first and highlighted. */
+  feature?: string;
+  /** Who needs that feature (a deal's customer). */
+  by?: string;
+}
 
 export type Target =
   | {
@@ -23,6 +48,8 @@ export type Target =
       dealId?: string;
       /** On the Company tab: open this section. */
       section?: CompanySection;
+      /** …scrolled into view, with this step or feature in front. */
+      focus?: CompanyFocus;
     }
   /** Walk there in the City (a place id on the map: `biz:<id>`, `cap:<id>`, `eventhall`…). */
   | { kind: 'place'; place: string }
@@ -135,6 +162,8 @@ export function inboxTarget(item: InboxLike, view: ViewLike): Target | null {
         // Your own company: the section that matters.
         if (item.kind === 'staff' || /\b(raise|took another job|hire|candidate)/i.test(text))
           return company('team');
+        // Founder exits: an offer to buy your company opens Company → Sell.
+        if (/\b(wants to buy|bid .* for|offers to buy)\b/i.test(text)) return company('sell');
         if (/\bvote\b|\bboard\b/i.test(text)) return company('board');
         const place = capitalPlaces(view).find((p) => p.name && text.includes(p.name));
         if (place) return { kind: 'place', place: `cap:${place.id}` };

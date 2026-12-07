@@ -35,7 +35,7 @@ describe('catalogue pictures (public/thumbs, scripts/furniture-thumbs.ts)', () =
         e.variants.map((v) => v.ref),
       ),
     ]);
-    expect(ids.size).toBe(93);
+    expect(ids.size).toBe(105);
     const missing = [...ids].filter((id) => !existsSync(file(furnitureThumb(id))));
     expect(missing).toEqual([]);
   });

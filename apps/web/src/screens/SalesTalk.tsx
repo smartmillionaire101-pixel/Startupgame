@@ -13,7 +13,7 @@
  */
 import { useState } from 'react';
 import type { Command } from '@runway/engine';
-import { Portrait } from '../avatar/Portrait';
+import { PersonPortrait } from '../avatar/PersonPortrait';
 import { money, pct } from '../format';
 import { t, tx } from '../i18n';
 import { useView, type Company } from '../store';
@@ -21,7 +21,7 @@ import { openCompanyTab } from './Company';
 import { useNav } from '../phone/bus';
 import { Button, Card, Sheet, Stat } from '../ui';
 import { markIcon, useLine } from './Interview';
-import { HoldingBack, LossReason, lossLabel } from './SalesReasons';
+import { HoldingBack, LossReason, lossLabel, useOpenRoadmapFor } from './SalesReasons';
 import { DelegateTalk, SitsIn, TeamTip } from './SalesTeam';
 import './convo.css';
 
@@ -244,7 +244,7 @@ function Prospect({
       className="convo-first"
     >
       <div className="convo-person">
-        <Portrait
+        <PersonPortrait
           id={`deal:${d?.businessId ?? d?.id ?? business?.name ?? ''}`}
           bg="b-commercial"
           size={60}
@@ -561,8 +561,12 @@ function ResultView({
   onClose: () => void;
 }) {
   const ln = useLine();
-  const { send, busy } = useView();
+  const { send, busy, view } = useView();
   const nav = useNav();
+  const openRoadmap = useOpenRoadmapFor();
+  // Customers note: signed customers pay at every month end.
+  const monthEnd =
+    view.companies.find((x) => x.id === companyId)?.customerBook?.billing === 'month-end';
   const findLeads = () =>
     void send<{ leads: { id: string; name: string }[] }>(
       { type: 'sales.prospect', companyId },
@@ -637,10 +641,11 @@ function ResultView({
               chance={r.chance}
               onFindLeads={busy ? undefined : findLeads}
               onRoadmap={() => {
-                // From any screen (the talk can open over a place in the City):
-                // go to the Company tab, on the Roadmap.
+                // From any screen (the talk can open over a place in the City, or in
+                // the phone, which closes too): the Company tab's Roadmap, on the
+                // feature they need (round 4).
                 onClose();
-                if (nav) nav.go({ kind: 'tab', tab: 'company', section: 'roadmap' });
+                if (nav) openRoadmap(d);
                 else openCompanyTab('roadmap');
               }}
             />
@@ -708,7 +713,11 @@ function ResultView({
           </p>
           <p className="small">
             {r.won
-              ? t('A paying customer: billed every settlement on 30-day terms.')
+              ? monthEnd
+                ? t(
+                    'A paying customer: they pay every month end, counted in that month’s revenue. See them in Company → Customers.',
+                  )
+                : t('A paying customer: billed every settlement on 30-day terms.')
               : d.canRecover
                 ? t(
                     'You can try once more from Sales: answer their objection and get back to the table.',

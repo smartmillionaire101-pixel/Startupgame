@@ -322,6 +322,13 @@ export interface Player {
    * more plants, another painting), each placed on its own. Missing = none.
    */
   homeExtras?: HomeExtra[];
+  /**
+   * Who's over at home right now (homeguests.ts, player feedback "the friends
+   * are not leaving my house"): each visit ends at a game minute. Missing = nobody.
+   */
+  homeGuests?: HomeGuest[];
+  /** The interior designer's job (designer.ts): a plan to accept, or the finished job. Missing = none. */
+  designerJob?: DesignerJob;
   /** Wave 5: your car. Missing = none. */
   car?: PlayerCar;
   /** Wave 6: venue buys this month (seeds the "who you meet" roll). Missing = none. */
@@ -366,6 +373,8 @@ export interface Player {
    * gain over cost and the tax paid, in `currency`. Missing = nothing sold yet.
    */
   realised?: { currency: Currency; proceeds: number; gains: number; tax: number };
+  /** Founder exits: companies this player sold (or held when they were sold). Missing = none. */
+  exits?: ExitRecord[];
   /** Founder Journey 5, chapter 7: gifts, a career at a DFI or bank, a second company. */
   allocator?: PlayerAllocator;
   /** Investor career (investor blueprint §2–3): the ladder, invitations, first session. Missing = none. */
@@ -1079,6 +1088,71 @@ export interface HomeExtra {
   paid: number;
 }
 
+/** Someone over at your home (homeguests.ts): `since` and `until` are game minutes (`gameMinute`). */
+export interface HomeGuest {
+  personId: string;
+  name: string;
+  /** A contact kind, or the interior designer at work. */
+  kind: ContactKind | 'designer';
+  since: number;
+  until: number;
+}
+
+/** One line of the interior designer's plan (designer.ts). */
+export interface DesignerLine {
+  slot: string;
+  itemId: string;
+  /** Wood finish (furniture) picked for the style; missing for appliances. */
+  finish?: string;
+  /** 'buy' a new one, 'replace' yours (sold back), or another of a thing ('extra'). */
+  action: 'buy' | 'replace' | 'extra';
+  /** The price quoted (home currency, minor units). */
+  price: number;
+}
+
+/** The interior designer's job: a plan to accept (`proposed`), then the job done (`done`). */
+export interface DesignerJob {
+  style: string;
+  budget: string;
+  /** Another take is another seed. */
+  seed: number;
+  keep: boolean;
+  lines: DesignerLine[];
+  /** Floors per room ('0:living' → finish) and the walls' paint. */
+  floors: Record<string, string>;
+  wall: string | null;
+  /** What the floors and paint cost (finishes you own are free). */
+  finishCost: number;
+  /** What your replaced things sell back for. */
+  credit: number;
+  fee: number;
+  /** Items + finishes + fee − credit. */
+  total: number;
+  /** The designer (a person in your city) and when the proposal was made (game minute). */
+  designer: { id: string; name: string };
+  at: number;
+  status: 'proposed' | 'done';
+  /**
+   * Designer luxury: on instalments (store credit, a personal loan): the
+   * deposit paid now with the fee, the rest monthly. Missing = paid in full.
+   */
+  finance?: DesignerFinance;
+  /** Designer luxury: the cash you had and the budget's own cap, when the plan was fitted to your cash. */
+  fittedTo?: number;
+  /** Designer luxury: the budget could do more than this home holds (a bigger home would take it). */
+  outgrown?: boolean;
+}
+
+export interface DesignerFinance {
+  deposit: number;
+  financed: number;
+  months: number;
+  rateBps: number;
+  monthly: number;
+  /** Deposit + fee + every monthly payment. */
+  totalCost: number;
+}
+
 export interface PlayerCar {
   modelId: string;
   paid: number;
@@ -1315,6 +1389,12 @@ export interface MonthlyPnl {
   businessRevenue?: number;
   /** Wave 10: branch takings (part of revenue) and branch running costs. Missing = none. */
   branches?: { revenue: number; opex: number };
+  /**
+   * Customers note: of revenue, what customers signed in the Sales pipeline
+   * paid this month (their monthly price, and any first payment up front).
+   * Missing in older months and worlds without the note.
+   */
+  signedRevenue?: number;
   payroll: number;
   founderSalary: number;
   office: number;
@@ -1546,6 +1626,11 @@ export interface Company {
   ipo?: IpoState;
   /** Founder Journey 5: secondary sales of founders' shares. Missing = none. */
   secondaries?: SecondarySale[];
+  /**
+   * Founder exits: the sale process. `since` while up for sale; when buyers
+   * were last asked for bids, and when one last called unprompted. Missing = never.
+   */
+  sale?: { since?: number; lastBidsMonth?: number; lastInboundMonth?: number };
   /**
    * Founder setup (setup.ts, feedback note): register, fund, plan and lease
    * an office before the company starts spending. Missing = founded the old way.
@@ -2481,6 +2566,9 @@ export interface AcquisitionTerms {
   flags?: string[];
   /** Investment bank advising the buyer; paid a fee on completion. */
   advisorBankId?: Id;
+  /** Founder exits: the fictional acquirer (data/acquirers.ts) and its kind. */
+  acquirerId?: string;
+  acquirerKind?: 'conglomerate' | 'strategic' | 'pe';
 }
 
 /** A bank lends to a person (§8 "Personal loans and credit profiles"). */
@@ -2866,6 +2954,11 @@ export interface MarketState {
    * opened. Missing on saves from the day-based clock (see clock.ts).
    */
   settledAt?: number;
+  /**
+   * Dev tools only (test worlds): game minutes this market's clock has been
+   * moved on this month (`market.devClock`). Cleared when the month settles.
+   */
+  devClockMin?: number;
   /** Current sector multiples (live, before country discount). */
   multiples: Record<Industry, number>;
   /** Funding climate index; 1 = normal. */
@@ -2930,6 +3023,20 @@ export interface ExchangeState {
   bought: { month: number; by: Record<string, number> };
   /** The index fund's fee owed in fractions of a share, by company (paid as whole shares). */
   feeOwed?: Record<Id, number>;
+  /** Market liquidity (liquidity.ts, LIQUIDITY_NOTE): the market makers' state per listing. */
+  liq?: Record<Id, LiquidityState>;
+}
+
+/** The AI market makers' book-keeping for one listing (liquidity.ts). */
+export interface LiquidityState {
+  /** Shares the makers bought from players and still hold (negative: sold to them). */
+  inv: number;
+  /** Money players traded this market month, and last month. */
+  vol: number;
+  lastVol: number;
+  month: number;
+  /** The company's buyback at the last month end (local minor units). */
+  buyback?: number;
 }
 
 /** A limit order, filled at a settlement if the price crosses (Phase 2). */
@@ -2948,6 +3055,11 @@ export interface ShareOrder {
   status: 'open' | 'filled' | 'cancelled' | 'expired';
   fill?: { month: number; price: number; shares: number };
   reason?: string;
+  /**
+   * Market liquidity: the rest of a big sale the market couldn't take at
+   * once, sold in tranches at month ends (`amount` is unused). Missing = a limit order.
+   */
+  block?: { shares: number; sold: number; gross: number; fundId?: Id };
 }
 
 export interface Governor {
@@ -3009,7 +3121,14 @@ export interface LocalBusiness {
   monthlyTakings: number;
   /** 0..1: drives growth and closure. */
   health: number;
-  suppliers: { companyId: Id; sector: Industry; monthlyMinor: number; since: number }[];
+  suppliers: {
+    companyId: Id;
+    sector: Industry;
+    monthlyMinor: number;
+    since: number;
+    /** Customers note: everything this business has paid the company, local minor units. */
+    paid?: number;
+  }[];
   openedMonth: number;
   closedMonth?: number;
   /**
@@ -3250,8 +3369,38 @@ export interface Branch {
   monthlyOpex: number;
   /** What opening it cost (branch-market local minor). */
   setupCost: number;
-  lastMonth: { month: number; revenue: number; opex: number };
+  lastMonth: {
+    month: number;
+    revenue: number;
+    opex: number;
+    /** Branches note: local marketing and branch staff paid (branch-market minor). */
+    marketing?: number;
+    staff?: number;
+    /** Branches note: customers at the month end, won, lost, and leads the reps brought. */
+    customers?: number;
+    won?: number;
+    lost?: number;
+    leads?: number;
+  };
   closedReason?: string;
+  /** Branches note: local marketing budget a month (branch-market minor). Missing = none. */
+  budget?: number;
+  /** Branches note: branch staff beyond the shop team in the running costs. */
+  staff?: BranchStaff[];
+  staffSeq?: number;
+  /** Branches note: the branch's own local customers now. Missing = not counted yet. */
+  customers?: number;
+}
+
+/** Branches note: someone hired for a branch, paid from the company each month. */
+export interface BranchStaff {
+  id: Id;
+  role: 'rep' | 'manager';
+  name: string;
+  /** Monthly salary, branch-market minor units. */
+  salary: number;
+  /** Branch-market month hired. */
+  since: number;
 }
 
 export interface CompetitionJudge {
@@ -3358,6 +3507,14 @@ export interface SalesCustomer {
   currentName?: string;
   /** 0–1, grows with every good interaction. */
   trust: number;
+  /**
+   * Deal-needs note: the roadmap features (ids, data/roadmap.ts) a customer
+   * who buys on fit needs the product to have. Seeded when the lead is made;
+   * absent on older leads and on customers who buy on price, brand or uptime.
+   */
+  wants?: string[];
+  /** Branches note: the city this customer is in, when it isn't the company's own. */
+  market?: MarketId;
 }
 
 export interface SalesDeal {
@@ -3476,6 +3633,8 @@ export interface SalesAccount {
   /** The local business this customer is, when it is one. */
   businessId?: Id;
   segmentKey: string;
+  /** Branches note: the city this customer is in, when it isn't the company's own. */
+  market?: MarketId;
   /** Agreed monthly price, local minor units. */
   monthly: number;
   since: number;
@@ -3485,6 +3644,14 @@ export interface SalesAccount {
    * leave before it. Missing = month to month.
    */
   committedUntil?: number;
+  /**
+   * Customers note: the last market month whose service is paid for (a
+   * month-end bill pays for the month just ended; a first payment taken up
+   * front pays for the month it was signed in). Missing = not billed yet.
+   */
+  paidThrough?: number;
+  /** Customers note: everything this customer has paid, local minor units. */
+  paid?: number;
 }
 
 /** Why a pipeline customer stopped buying. */
@@ -3496,6 +3663,8 @@ export interface SalesChurn {
   monthly: number;
   month: number;
   reason: SalesChurnReason;
+  /** Customers note: everything they paid before they left. */
+  paid?: number;
 }
 
 // ---------------------------------------------------------------- Decision events & rivals (Journey 4a)
@@ -3734,4 +3903,21 @@ export interface StartupApplication {
   /** City lenders that approved too (names). */
   alsoApproved: string[];
   declineReason?: string;
+}
+
+/** A sale this player was paid from (founder exits). */
+export interface ExitRecord {
+  companyId: Id;
+  name: string;
+  buyer: string;
+  month: number;
+  currency: Currency;
+  /** The headline price. */
+  price: number;
+  /** What this player received before tax (shares after preferences), and the tax. */
+  received: number;
+  tax: number;
+  /** Founder loans repaid to this player out of the sale. */
+  loanRepaid: number;
+  founder: boolean;
 }

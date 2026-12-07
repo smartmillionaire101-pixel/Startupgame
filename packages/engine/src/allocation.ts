@@ -30,6 +30,7 @@ import {
   payShareSale,
   referencePrice,
   secondaryPrice,
+  discountBps,
 } from './exits.js';
 import { fundNav } from './fundops.js';
 import { achieve, getCompany, getFund, getMarket, notify } from './helpers.js';
@@ -734,7 +735,7 @@ function saleQuote(world: World, me: Player, c: Company, bps: number, fund?: Fun
   const kind = fund ? 'investor' : 'outside';
   const held = sharesOf(c.capTable, me.id);
   const shares = Math.floor((held * bps) / 10_000);
-  let price = Math.round(shares * secondaryPrice(c, kind));
+  let price = Math.round(shares * secondaryPrice(c, kind, world));
   const pos = world.positions[`${me.id}:${c.id}`];
   if (!moreGamesOn(world)) {
     const basis = pos ? Math.round((pos.invested * shares) / held) : 0;
@@ -745,7 +746,7 @@ function saleQuote(world: World, me: Player, c: Company, bps: number, fund?: Fun
     (a, x) => (!a || x.month >= a.month ? x : a),
     null,
   );
-  const keep = 1 - EXITS.secondary.discountBps[kind] / 10_000;
+  const keep = 1 - discountBps(world, c, kind) / 10_000;
   const safes = mine
     .map((s) => ({ s, part: bps >= 10_000 ? s.amount : Math.floor((s.amount * bps) / 10_000) }))
     .filter((x) => x.part > 0);
@@ -872,7 +873,7 @@ export function investorSecondary(
       text: `You sold ${bps / 100}% of your ${c.name} stake to ${buyerName} for ${f(price)}. It cost you ${f(basis)}; tax ${f(paid.tax)}. ${f(paid.net)} is in your personal account.`,
     });
   }
-  const discount = EXITS.secondary.discountBps[fund ? 'investor' : 'outside'] / 100;
+  const discount = discountBps(world, c, fund ? 'investor' : 'outside') / 100;
   return {
     shares,
     safeAmount: q.safeAmount,
@@ -938,7 +939,7 @@ export function investorStakesView(world: World, p: Player) {
           id: null,
           name: `${m.data.name} Secondaries`,
           kind: 'outside',
-          discountBps: EXITS.secondary.discountBps.outside,
+          discountBps: discountBps(world, c, 'outside'),
           cash: null,
           quotes: quotes(),
         },
@@ -948,7 +949,7 @@ export function investorStakesView(world: World, p: Player) {
             id: f.id,
             name: f.name,
             kind: 'insider' as const,
-            discountBps: EXITS.secondary.discountBps.investor,
+            discountBps: discountBps(world, c, 'investor'),
             cash: valueIn(world, Math.max(0, acc.balance), acc.currency, m.data.currency),
             quotes: quotes(f),
           };
@@ -1096,7 +1097,7 @@ export function familyOfficeView(world: World, p: Player) {
         name: c.name,
         shares: sharesOf(c.capTable, p.id),
         pct: roundTo((sharesOf(c.capTable, p.id) / Math.max(1, fullyDiluted(c.capTable))) * 100, 2),
-        price: roundTo(secondaryPrice(c, 'outside'), 2),
+        price: roundTo(secondaryPrice(c, 'outside', world), 2),
         currency: getMarket(world, c.market).data.currency,
         boardOk: boardConsents(world, c).ok,
       })),

@@ -30,7 +30,7 @@ import { col, getMarket, locationOf, notify } from './helpers.js';
 import { account, transfer, transferUpTo } from './ledger.js';
 import { clamp } from './math.js';
 import { formatMoney, scale } from './money.js';
-import { gameplayOn } from './releases.js';
+import { designerLuxuryOn, gameplayOn } from './releases.js';
 import type { Id, MarketState, Player, World } from './types.js';
 
 /** Energy recovered a month with luxury furniture in every slot. */
@@ -85,11 +85,14 @@ export interface BuyExtra {
 
 /**
  * A catalogue item sold in this world: round 7's bathroom and hallway things
- * only with GAMEPLAY_NOTE (before it they aren't in the catalogue at all).
+ * only with GAMEPLAY_NOTE (before it they aren't in the catalogue at all),
+ * the Designer tier (4) only with DESIGNER_LUXURY_NOTE.
  */
 export function furnitureIn(world: World, itemId: string): FurnitureItem | undefined {
   const f = furnitureItem(itemId);
-  return f && (!isRoomSlot(f.slot) || gameplayOn(world)) ? f : undefined;
+  return f && (!isRoomSlot(f.slot) || gameplayOn(world)) && (f.tier < 4 || designerLuxuryOn(world))
+    ? f
+    : undefined;
 }
 
 /** Buy a piece of furniture; the old one in that slot is sold back at 40%. */
@@ -326,9 +329,8 @@ export function carView(world: World, p: Player) {
 
 /** `view.here.shop`: furniture and cars with prices in this city's currency (minor units). */
 export function shopView(world: World, m: MarketState) {
-  const rooms = gameplayOn(world);
   return {
-    furniture: FURNITURE.filter((f) => rooms || !isRoomSlot(f.slot)).map((f) => ({
+    furniture: FURNITURE.filter((f) => !!furnitureIn(world, f.id)).map((f) => ({
       id: f.id,
       slot: f.slot,
       label: furnitureLabel(f, m.id),

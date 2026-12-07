@@ -126,6 +126,16 @@ export const commandSchema = z.discriminatedUnion('type', [
     baseRateBps: z.number().int().min(0).max(10_000).optional(),
     multiples: z.partialRecord(industry, z.number().positive().max(100)).optional(),
   }),
+  /** Dev tools only: move a market's game clock on (test worlds; see `gameMinute`). */
+  z.object({
+    type: z.literal('market.devClock'),
+    market,
+    minutes: z
+      .number()
+      .int()
+      .min(1)
+      .max(30 * 24 * 60),
+  }),
   z.object({ type: z.literal('player.anonymize'), playerId: id }),
   /**
    * A one-off message to every human player's inbox (e.g. "a new version is out"); repeats are ignored.
@@ -231,6 +241,16 @@ export const commandSchema = z.discriminatedUnion('type', [
     revenueModel: z.enum(REVENUE_MODELS).optional(),
   }),
   z.object({ type: z.literal('company.shutdown'), companyId: id }),
+  // Founder exits: sell the company, merge a subsidiary in.
+  z.object({ type: z.literal('company.sale.start'), companyId: id }),
+  z.object({ type: z.literal('company.sale.stop'), companyId: id }),
+  z.object({ type: z.literal('company.merge'), companyId: id }),
+  /** Dev tools only (the server's dev route): a company as a founder would have it at Series A. */
+  z.object({
+    type: z.literal('company.devScenario'),
+    companyId: id,
+    scenario: z.enum(['series-a', 'offer']),
+  }),
   z.object({
     type: z.literal('company.loan'),
     companyId: id,
@@ -835,7 +855,12 @@ export const commandSchema = z.discriminatedUnion('type', [
    * Founder Journey 2a: the sales pipeline. Find 1–3 leads (limited per month
    * by founder hours and sales staff). `companyId` defaults to your company.
    */
-  z.object({ type: z.literal('sales.prospect'), companyId: id.optional() }),
+  /** Branches note: `market` finds leads in a city where the company has a branch. */
+  z.object({
+    type: z.literal('sales.prospect'),
+    companyId: id.optional(),
+    market: market.optional(),
+  }),
   /**
    * Move a deal on: contact → discover → demo → propose (`price`) →
    * negotiate (`discountPct`) → close; `recover` once after a loss.
@@ -1003,6 +1028,38 @@ export const commandSchema = z.discriminatedUnion('type', [
   }),
   /** Have someone over: a contact chat id, a player id, or a `fund:`/`biz:`/`npc:` id in your city. */
   z.object({ type: z.literal('home.invite'), personId: z.string().min(1).max(100) }),
+  /**
+   * Visits end (homeguests.ts): say goodbye to one guest (`personId`), ask
+   * everyone to leave (nothing), or `away`: you went out, they'll see themselves out.
+   */
+  z.object({
+    type: z.literal('home.guests.leave'),
+    personId: z.string().min(1).max(100).optional(),
+    away: z.boolean().optional(),
+  }),
+  /**
+   * The interior designer (designer.ts): a plan for your home in a style and a
+   * budget (`reroll`: another take on it), then accept (bought and placed) or decline.
+   */
+  z.object({
+    type: z.literal('home.designer.propose'),
+    style: z.enum(['modern', 'afro', 'luxury', 'scandi', 'industrial', 'local']),
+    budget: z.enum(['essentials', 'comfort', 'premium', 'luxury']),
+    /** Keep what you have when it's as good (default), or swap it out for resale credit. */
+    keep: z.boolean().optional(),
+    /** The rooms whose floors to do ('0:living'), from the client's plan of your home. */
+    rooms: z
+      .array(z.string().regex(/^[0-3]:[a-z-]{2,20}$/))
+      .max(12)
+      .optional(),
+    /** What the home comes with (slot → tier), so the designer doesn't buy it again. */
+    fitted: z.record(z.string().max(24), z.number().int().min(0).max(3)).optional(),
+    reroll: z.boolean().optional(),
+    /** Designer luxury: the full budget on instalments (a deposit now, the rest monthly). */
+    instalments: z.boolean().optional(),
+  }),
+  z.object({ type: z.literal('home.designer.accept') }),
+  z.object({ type: z.literal('home.designer.decline') }),
   /** Food delivered from a food business in the city you're in (price + 15% delivery). */
   z.object({
     type: z.literal('food.order'),
@@ -1335,6 +1392,19 @@ export const commandSchema = z.discriminatedUnion('type', [
     district: z.string().min(1).max(40),
   }),
   z.object({ type: z.literal('company.branch.close'), branchId: id }),
+  /** Branches note: run a branch (its marketing a month, its staff, pitching in its city). */
+  z.object({
+    type: z.literal('company.branch.budget'),
+    branchId: id,
+    amount: z.number().int().min(0).max(1e13),
+  }),
+  z.object({
+    type: z.literal('company.branch.hire'),
+    branchId: id,
+    role: z.enum(['rep', 'manager']),
+  }),
+  z.object({ type: z.literal('company.branch.fire'), branchId: id, staffId: id }),
+  z.object({ type: z.literal('company.branch.pitch'), branchId: id, businessId: id }),
   /** Pitch at a competition this month (`here.competitions`) with a company you run. */
   z.object({ type: z.literal('competition.enter'), competitionId: id, companyId: id }),
   /** Investors: sit on the judging panel. */
@@ -1555,6 +1625,8 @@ export const SYSTEM_COMMANDS: ReadonlySet<CommandType> = new Set([
   'market.settle',
   'market.settleBatch',
   'market.data',
+  'market.devClock',
+  'company.devScenario',
   'player.anonymize',
   'system.announce',
 ]);

@@ -131,6 +131,92 @@ export const FEEDBACK_NOTE = 'release-2026-10-25-game-feedback';
  */
 export const GAMEPLAY_NOTE = 'release-2026-10-28-gameplay';
 
+/**
+ * Customers you can see (round 3 player feedback: "six paying customers but
+ * their monies are not counted, and I can't see how to track my customers").
+ * A customer signed in the Sales pipeline pays its agreed monthly price at
+ * every month end, straight into the company account, and counts in that
+ * month's revenue (before: invoiced on 30–90 day terms with a bad-debt cut,
+ * so a new customer's money showed up in revenue months later, if at all).
+ * A first payment taken up front covers its month (no second bill), a signed
+ * customer pays at least once before they can leave, and every count of
+ * customers (an investor's pass reason, the month's story, customers kept)
+ * is the one total the Customers view shows. Worlds without this note play
+ * exactly as before.
+ */
+export const CUSTOMERS_NOTE = 'release-2026-11-21-customers';
+
+/**
+ * What a customer needs your product to do (round 4 player feedback: "Needs:
+ * a product that fits how they work" is too vague; "it will be good to know
+ * what they need my product to do"). A new lead who buys on fit wants one or
+ * two named roadmap features (seeded per lead), discovery tells you which,
+ * and the deal's product fit counts how many of them you have shipped: build
+ * the missing one and a new demo or "Try again" stands a real chance. Worlds
+ * without this note play exactly as before.
+ */
+export const DEAL_NEEDS_NOTE = 'release-2026-11-21-deal-needs';
+
+/**
+ * Branches you can run (round 4 player feedback, a London founder at Series
+ * A: "I just opened my second branch but can't see anything on how to get
+ * customers there or manage it in any way"). A branch has its own customers
+ * (walk-ins, its local marketing budget, its staff), set and paid through the
+ * ledger every month; branch staff (a local sales rep, a manager) are hired
+ * and let go; Sales works leads from a branch's city (tagged with the city)
+ * and a founder in that city pitches its businesses in person. Branch
+ * customers count in the one customer total, and "Sell in a second city"
+ * needs customers there, not only an open door. Worlds without this note
+ * play exactly as before (the new commands are unknown and branches trade
+ * on their old takings).
+ */
+export const BRANCHES_NOTE = 'release-2026-11-22-branches';
+
+/**
+ * Founder exits (round 7 player feedback from a London founder at Series A:
+ * "I want to sell my business, there's no way to do so", "when I acquire a
+ * company I don't see it", "the company owes me money that I loaned it",
+ * "I was hoping I could sell some secondaries … and valuation sucks").
+ * Round valuations blend revenue multiples with the stage's comparables and
+ * hold up against the last round when the company is growing; a founder can
+ * put the company up for sale and take bids from fictional strategic buyers,
+ * conglomerates and private equity (inbound offers too), negotiate and close;
+ * a company you acquire stays a subsidiary you run (merge it in when you
+ * choose); money put into the company without shares is a founder loan the
+ * company repays (from the bank, a round or an exit); founder secondaries
+ * price off the last round at an explained momentum discount with a cap by
+ * stage. Worlds without this note play exactly as before.
+ */
+export const FOUNDER_EXITS_NOTE = 'release-2026-12-03-founder-exits';
+
+/**
+ * Market liquidity (player feedback: "the stock market must have liquidity.
+ * AI people should be able to buy shares to avoid companies losing money").
+ * AI market makers and investors quote a bid and an ask around a fair value
+ * from fundamentals, with depth by company size; orders walk the book with
+ * explained price impact, big sales fill in tranches (the rest at month
+ * ends), prices mean-revert toward fair value, index money and buybacks
+ * support good companies (liquidity.ts). Worlds without this note trade as
+ * before.
+ */
+export const LIQUIDITY_NOTE = 'release-2026-12-03-market-liquidity';
+
+/**
+ * Designer luxury (player feedback on the interior designer's "No expense
+ * spared": "so a founder can never afford it? ... That isn't good enough",
+ * "this does not look luxurious enough"). The designer fits every plan to
+ * the cash you have (fee included), or draws up the full budget on
+ * instalments (a deposit now, the rest monthly as store credit through the
+ * personal-loan book); the catalogue gains a fourth furniture tier
+ * (Designer: velvet, marble, brass, chandeliers) with its own finishes;
+ * richer floors and walls (herringbone, veined marble, wood panelling, jewel
+ * paints); more decor at the top budgets; and a nudge to a bigger home when
+ * the budget outgrows yours. Worlds without this note play exactly as before
+ * (the designer plans to its old caps, tier 4 and the new finishes aren't
+ * sold).
+ */
+export const DESIGNER_LUXURY_NOTE = 'release-2026-12-07-designer-luxury';
+
 /** Every behaviour-switching note, oldest first. */
 export const RELEASES = [
   JOURNEY_EVENTS_NOTE,
@@ -145,6 +231,12 @@ export const RELEASES = [
   SHOP_NOTE,
   FEEDBACK_NOTE,
   GAMEPLAY_NOTE,
+  CUSTOMERS_NOTE,
+  DEAL_NEEDS_NOTE,
+  BRANCHES_NOTE,
+  FOUNDER_EXITS_NOTE,
+  LIQUIDITY_NOTE,
+  DESIGNER_LUXURY_NOTE,
 ] as const;
 
 /** Is `note` (or any later release note) in this world's log? */
@@ -165,3 +257,9 @@ export const bankersOn = (w: World): boolean => releaseOn(w, BANKERS_NOTE);
 export const shopOn = (w: World): boolean => releaseOn(w, SHOP_NOTE);
 export const feedbackOn = (w: World): boolean => releaseOn(w, FEEDBACK_NOTE);
 export const gameplayOn = (w: World): boolean => releaseOn(w, GAMEPLAY_NOTE);
+export const customersOn = (w: World): boolean => releaseOn(w, CUSTOMERS_NOTE);
+export const dealNeedsOn = (w: World): boolean => releaseOn(w, DEAL_NEEDS_NOTE);
+export const branchesOn = (w: World): boolean => releaseOn(w, BRANCHES_NOTE);
+export const founderExitsOn = (w: World): boolean => releaseOn(w, FOUNDER_EXITS_NOTE);
+export const liquidityOn = (w: World): boolean => releaseOn(w, LIQUIDITY_NOTE);
+export const designerLuxuryOn = (w: World): boolean => releaseOn(w, DESIGNER_LUXURY_NOTE);

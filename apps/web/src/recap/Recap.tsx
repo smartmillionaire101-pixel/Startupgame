@@ -23,6 +23,8 @@ import { money } from '../format';
 import { t, tx } from '../i18n';
 import { openPhone, useNav } from '../phone/bus';
 import { useView } from '../store';
+import { PersonPortrait } from '../avatar/PersonPortrait';
+import { contactsOf } from '../city/people';
 import { CountUp, Icon } from '../ui';
 import './recap.css';
 import { churnLabel } from '../screens/Sales';
@@ -157,6 +159,11 @@ function RecapSheet({ start, onClose }: { start: number | null; onClose: () => v
       onClose();
       nav?.go({ kind: 'tab', tab: 'company' });
     },
+    customers: () => {
+      onClose();
+      openCompanyTab('customers');
+      nav?.go({ kind: 'tab', tab: 'company', section: 'customers' });
+    },
     team: () => {
       onClose();
       openCompanyTab('team');
@@ -230,7 +237,7 @@ function RecapSheet({ start, onClose }: { start: number | null; onClose: () => v
   );
 }
 
-type Details = Record<'bank' | 'company' | 'team' | 'journey', () => void>;
+type Details = Record<'bank' | 'company' | 'customers' | 'team' | 'journey', () => void>;
 
 function RecapBody({ recap, details }: { recap: RecapView; details: Details }) {
   const current = recap.month === recap.current;
@@ -280,7 +287,12 @@ function RecapBody({ recap, details }: { recap: RecapView; details: Details }) {
       )}
 
       {recap.companies.length > 0 && (
-        <Section id="company" title={t('Company changes')} onDetails={details.company}>
+        <Section
+          id="company"
+          title={t('Company changes')}
+          onDetails={details.customers}
+          detailsLabel={t('See customers')}
+        >
           {recap.companies.map((c) => (
             <CompanyBlock key={c.id} c={c} many={recap.companies.length > 1} />
           ))}
@@ -322,7 +334,14 @@ function RecapBody({ recap, details }: { recap: RecapView; details: Details }) {
         {recap.people.length ? (
           <ul className="recap-list">
             {recap.people.map((p, i) => (
-              <li key={i}>{personText(p)}</li>
+              <li key={i} className="recap-person">
+                <span className="recap-faces" aria-hidden="true">
+                  {(p.kind === 'hangout' ? p.names.slice(0, 3) : [p.name]).map((n) => (
+                    <RecapFace key={n} name={n} />
+                  ))}
+                </span>
+                <span>{personText(p)}</span>
+              </li>
             ))}
           </ul>
         ) : (
@@ -522,6 +541,12 @@ function CompanyBlock({ c, many }: { c: RecapCompany; many: boolean }) {
       tone: d === null || d === 0 ? undefined : d > 0 ? 'good' : 'bad',
     });
   }
+  if (c.signedRevenue !== null && c.signedRevenue > 0)
+    lines.push({
+      text: t('Of that, signed customers paid {amount}', {
+        amount: money(c.signedRevenue, cur),
+      }),
+    });
   if (c.customers !== null)
     lines.push({
       text:
@@ -660,6 +685,20 @@ function Bills({
       )}
     </div>
   );
+}
+
+/**
+ * The face of someone in the month's people, found by name among the players
+ * and your contacts (the recap only names them); no face for someone it
+ * can't place (a guessed one could be the wrong person).
+ */
+function RecapFace({ name }: { name: string }) {
+  const { view } = useView();
+  const pl = view.players.find((x) => x.name === name);
+  if (pl) return <PersonPortrait id={pl.id} bg={pl.backgroundId} gender={pl.gender} size={32} />;
+  const c = contactsOf(view).find((x) => x.name.split(',')[0]!.trim() === name);
+  if (!c) return null;
+  return <PersonPortrait id={c.chatId ?? c.refId} size={32} />;
 }
 
 function personText(p: RecapPerson): string {

@@ -16,7 +16,15 @@ import {
   jobsOn,
   dealflowOn,
   placesOn,
-  GAMEPLAY_NOTE,
+  FOUNDER_EXITS_NOTE,
+  founderExitsOn,
+  LIQUIDITY_NOTE,
+  liquidityOn,
+  DESIGNER_LUXURY_NOTE,
+  designerLuxuryOn,
+  branchesOn,
+  dealNeedsOn,
+  customersOn,
   feedbackOn,
   gameplayOn,
   shopOn,
@@ -142,11 +150,23 @@ describe('the world on a key-value store', () => {
     expect(fresh.current.version).toBe(before);
   });
 
-  it('the release note switches on round 7 gameplay, the feedback round, bankers, more games, city places, investor deal flow, the investor career, jobs, life bars, exits and decision events, and keeps quizzes on the bank', () => {
-    expect(RELEASE_NOTE.id).toBe(GAMEPLAY_NOTE);
+  it('the release note switches on designer luxury, market liquidity, branches you can run, what customers need, customers you can see, round 7 gameplay, the feedback round, bankers, more games, city places, investor deal flow, the investor career, jobs, life bars, exits and decision events, and keeps quizzes on the bank', () => {
+    expect(RELEASE_NOTE.id).toBe(DESIGNER_LUXURY_NOTE);
+    expect(designerLuxuryOn({ announcements: [RELEASE_NOTE.id] } as unknown as World)).toBe(true);
+    expect(liquidityOn({ announcements: [RELEASE_NOTE.id] } as unknown as World)).toBe(true);
+    // Market liquidity came first: its note alone doesn't switch on designer luxury.
+    expect(designerLuxuryOn({ announcements: [LIQUIDITY_NOTE] } as unknown as World)).toBe(false);
     // A new world's first (and only) note is this one: quizzes still use the built-in bank,
     // and the earlier exits and journey-events switches are on too.
     const w = { announcements: [RELEASE_NOTE.id] } as unknown as World;
+    expect(founderExitsOn(w)).toBe(true);
+    // Founder exits came first: its note alone doesn't switch on market liquidity.
+    const exitsOnly = { announcements: [FOUNDER_EXITS_NOTE] } as unknown as World;
+    expect(founderExitsOn(exitsOnly)).toBe(true);
+    expect(liquidityOn(exitsOnly)).toBe(false);
+    expect(branchesOn(w)).toBe(true);
+    expect(dealNeedsOn(w)).toBe(true);
+    expect(customersOn(w)).toBe(true);
     expect(autoQuiz(w)).toBe(true);
     expect(jobsOn(w)).toBe(true);
     expect(lifeBarsOn(w)).toBe(true);

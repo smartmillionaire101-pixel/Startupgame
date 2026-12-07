@@ -12,7 +12,8 @@ import { money, parseAmount, pct } from '../format';
 import { t, tx } from '../i18n';
 import { useView } from '../store';
 import { Button, Card, Empty, Pill, Segmented, Sparkline, Stat } from '../ui';
-import { CompanyAnalysis, ExchangeChips, exchangeName } from './Stocks';
+import { CompanyAnalysis, ExchangeChips, exchangeName, useStockAnalysis } from './Stocks';
+import { BuyPreview, SellPreview, liquidityLabel } from './Liquidity';
 import './investor.css';
 
 type ExchangeView = NonNullable<PlayerView['exchange']>;
@@ -163,6 +164,14 @@ function ListingRow({
       <div style={{ textAlign: 'right' }}>
         <strong data-price>{priceText(x.price, cur)}</strong>{' '}
         <Pill tone={x.changePct >= 0 ? 'good' : 'bad'}>{signed(x.changePct)}</Pill>
+        {x.liquidity && (
+          <div className="small muted" data-row-quote>
+            {t('Bid {bid} · Ask {ask}', {
+              bid: priceText(x.liquidity.bid, cur),
+              ask: priceText(x.liquidity.ask, cur),
+            })}
+          </div>
+        )}
         <div className="row">
           <Button size="sm" variant="subtle" onClick={onAnalyse}>
             {t('Analyse')}
@@ -175,6 +184,17 @@ function ListingRow({
       {open && (
         <div className="inv-form" style={{ flexBasis: '100%' }}>
           <Sparkline values={x.history} label={t('Share price')} />
+          {x.liquidity && (
+            <p className="small" data-liquidity={x.liquidity.label}>
+              <Pill tone={x.liquidity.label === 'thin' ? 'warn' : 'info'}>
+                {liquidityLabel(x.liquidity.label)}
+              </Pill>{' '}
+              {t('Market makers buy at {bid} and sell at {ask}.', {
+                bid: priceText(x.liquidity.bid, cur),
+                ask: priceText(x.liquidity.ask, cur),
+              })}
+            </p>
+          )}
           {x.blackout && <p className="warn small">{tx(x.blackout)}</p>}
           {x.fundShares.length > 0 && (
             <label className="row small">
@@ -243,6 +263,14 @@ function ListingRow({
               </Button>
             </div>
           )}
+          {x.liquidity && mode === 'market' && (
+            <TradePreview
+              x={{ ...x, city: c.city, currency: cur }}
+              spend={spend}
+              sellShares={Math.floor((held * bps) / 10_000)}
+              brokerBps={brokerBps}
+            />
+          )}
           <p className="inv-note">
             {t('Most you can buy this month: {n} shares (a tenth of the shares for sale).', {
               n: x.maxBuyShares.toLocaleString(),
@@ -305,6 +333,33 @@ function ListingRow({
         </div>
       )}
     </div>
+  );
+}
+
+/** Market liquidity: what a market buy or sale here fills at, before you press it. */
+function TradePreview({
+  x,
+  spend,
+  sellShares,
+  brokerBps,
+}: {
+  x: Listing & { city: string; currency: string };
+  spend: number;
+  sellShares: number;
+  brokerBps: number;
+}) {
+  const a = useStockAnalysis(x);
+  const liq = a?.liquidity;
+  if (!liq) return null;
+  return (
+    <>
+      {spend > 0 && !x.isFounder && (
+        <BuyPreview liq={liq} spend={spend} cur={x.currency} brokerBps={brokerBps} />
+      )}
+      {sellShares > 0 && x.lockedUntil === null && (
+        <SellPreview liq={liq} shares={sellShares} cur={x.currency} brokerBps={brokerBps} />
+      )}
+    </>
   );
 }
 

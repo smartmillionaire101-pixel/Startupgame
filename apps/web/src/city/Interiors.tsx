@@ -17,7 +17,8 @@ import { LoanCard, PitchFlow, PitchSheet, moodLabel } from '../screens/Money';
 import { MeetingResume, PitchMeetingSheet, isLiveMeeting } from '../screens/PitchMeeting';
 import { Digest } from '../screens/News';
 import { stageLabel } from '../screens/common';
-import { AvatarFigure, Building, avatarLook, shade } from './art';
+import { Building, avatarLook, shade } from './art';
+import { PersonSprite } from './PersonSprite';
 import {
   activeCompany,
   hash,
@@ -39,6 +40,8 @@ import { CapitalDetails, InScene, PlaceScene, isOwnBank } from './PlaceScene';
 import { CivicDoor, CivicInterior, civicOf } from './CivicPlace';
 import { BankerTalks } from '../screens/BankWork';
 import { FounderMentor } from '../screens/FounderGuide';
+import type { JourneyGo } from './journey';
+import { useSceneJourneyGo } from './journeyGo';
 import type { Destination } from './travel';
 
 /** Wave 7: the busy airport scene, loaded when you go in. */
@@ -107,8 +110,8 @@ function SceneHeader({
       </svg>
       {who && (
         <div className="interior-npc">
-          <svg viewBox="-14 -44 28 48" width="44" height="72">
-            <AvatarFigure look={look} />
+          <svg viewBox="-16 -48 32 50" width="46" height="72">
+            <PersonSprite look={look} />
           </svg>
           <div>
             <div className="item-title">{who}</div>
@@ -550,10 +553,13 @@ function HubInterior({
   place,
   layout,
   onVisit,
+  onStep,
 }: {
   place: Place;
   layout: CityLayout;
   onVisit?: (placeId: string) => void;
+  /** The mentor's "Do the next step": leaves the room for it. */
+  onStep: (g: JourneyGo) => void;
 }) {
   const { view } = useView();
   const company = activeCompany(view);
@@ -571,7 +577,7 @@ function HubInterior({
         )}
       </p>
       {/* Founder guidance: a mentor explains your stage, like a banker's supervisor. */}
-      {company && company.guide && <FounderMentor c={company} />}
+      {company && company.guide && <FounderMentor c={company} here={place} onGo={onStep} />}
       <JobsBoard onVisit={onVisit} />
       {company && <Team c={company} />}
       <People />
@@ -947,6 +953,12 @@ export function Interior({
   arrival?: Arrival | null;
 }) {
   const { view } = useView();
+  // A journey step from inside this place: leave the room for it (round 3).
+  const step = useSceneJourneyGo({
+    onVisit,
+    nav: (tab) => nav(tab as Parameters<Nav>[0]),
+    onClose,
+  });
   // City places: a door you can't go through (members only, or not your
   // appointment yet) shows why and what opens it, instead of the room.
   const civic = view ? civicOf(view, place) : null;
@@ -972,7 +984,7 @@ export function Interior({
       case 'stall':
         return <MarketInterior place={place} layout={layout} onVisit={onVisit} />;
       case 'hub':
-        return <HubInterior place={place} layout={layout} onVisit={onVisit} />;
+        return <HubInterior place={place} layout={layout} onVisit={onVisit} onStep={step} />;
       case 'business':
         return (
           <BusinessInterior

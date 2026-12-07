@@ -15,9 +15,12 @@ import {
   titleCase,
 } from '../format';
 import { locale, t, tx } from '../i18n';
-import { useView, type Company as CompanyT } from '../store';
+import { useCompany, useView, type Company as CompanyT } from '../store';
+import { CompanySwitcher, SubsidiaryCard } from './Group';
+import { ExitHistory, SellSection } from './Sell';
 import { Bar, Button, Card, Confirm, Empty, Field, Fold, Pill, Segmented, Sheet } from '../ui';
 import { ExpansionCard } from './Expansion';
+import { BranchesSection } from './Branches';
 import { Roadmap } from './Roadmap';
 import { SalesPipeline } from './Sales';
 import { InterviewSheet } from './Interview';
@@ -27,17 +30,30 @@ import { RivalsPanel } from './Decisions';
 import { FounderSetup, GoToOffice, SetupTracker, setupOpen } from './FounderSetup';
 import { SimpleLink } from './SimpleLink';
 import { CompanyKpis } from './Home';
+import { CustomerBook, HibernateCard, HibernationBanner } from './Customers';
 import { SnapButton } from '../photos/SnapButton';
+import type { CompanyFocus } from '../phone/navigate';
 import { resultCard } from '../photos/snap';
 import {
   CheckHeadline,
   PlanChecks,
   StageTracker,
+  StepHint,
   livePlanChecks,
   stageTitle,
 } from './FounderGuide';
 
-type Tab = 'product' | 'roadmap' | 'sales' | 'customers' | 'team' | 'suppliers' | 'board' | 'rules';
+type Tab =
+  | 'product'
+  | 'roadmap'
+  | 'sales'
+  | 'customers'
+  | 'branches'
+  | 'team'
+  | 'suppliers'
+  | 'board'
+  | 'rules'
+  | 'sell';
 
 const tabLabel = (tab: Tab) =>
   ({
@@ -45,10 +61,12 @@ const tabLabel = (tab: Tab) =>
     roadmap: t('Roadmap'),
     sales: t('Sales'),
     customers: t('Customers'),
+    branches: t('Branches'),
     team: t('Team'),
     suppliers: t('Suppliers'),
     board: t('Board'),
     rules: t('Rules'),
+    sell: t('Sell'),
   })[tab];
 
 /**
@@ -65,16 +83,20 @@ const TAB_STAGE: Record<Tab, number> = {
   roadmap: stageAt('product-fit'),
   board: stageAt('seed'),
   suppliers: stageAt('growth'),
+  branches: stageAt('growth'),
+  sell: stageAt('series-a'),
 };
 const TABS: Tab[] = [
   'product',
   'roadmap',
   'sales',
   'customers',
+  'branches',
   'team',
   'suppliers',
   'board',
   'rules',
+  'sell',
 ];
 
 /** Tabs for the stage a company is at: this stage's first, then earlier ones, then later. */
@@ -130,17 +152,28 @@ const contractStatusLabel = (st: string) =>
 const buildModeLabel = (m: string) =>
   ({ fast: t('Fast'), balanced: t('Balanced'), quality: t('Quality') })[m] ?? titleCase(m);
 
-/** Another screen (the phone's Founder app) can ask for a tab once: `openCompanyTab('roadmap')`. */
+/**
+ * Another screen (the phone's Founder app) can ask for a tab once:
+ * `openCompanyTab('roadmap')`. With a focus (round 4), the section also
+ * scrolls into view, with a stage step's hint or a customer's feature in
+ * front: the Company screen's own buttons switch tab well below the fold,
+ * and a tab change you can't see looks like nothing happened.
+ */
 const TAB_KEY = 'rw.companyTab';
-const tabListeners = new Set<(tab: Tab) => void>();
-export function openCompanyTab(tab: Tab) {
+const FOCUS_KEY = 'rw.companyFocus';
+type Focused = CompanyFocus & { n: number };
+let focusSeq = 0;
+const tabListeners = new Set<(tab: Tab, focus?: CompanyFocus) => void>();
+export function openCompanyTab(tab: Tab, focus?: CompanyFocus) {
   // A Company screen already open switches at once.
   if (tabListeners.size) {
-    for (const l of tabListeners) l(tab);
+    for (const l of tabListeners) l(tab, focus);
     return;
   }
   try {
     sessionStorage.setItem(TAB_KEY, tab);
+    if (focus) sessionStorage.setItem(FOCUS_KEY, JSON.stringify(focus));
+    else sessionStorage.removeItem(FOCUS_KEY);
   } catch {
     /* storage blocked: the Product tab opens */
   }
@@ -154,17 +187,62 @@ function takeCompanyTab(): Tab {
     return 'product';
   }
 }
+function takeCompanyFocus(): Focused | null {
+  try {
+    const v = sessionStorage.getItem(FOCUS_KEY);
+    sessionStorage.removeItem(FOCUS_KEY);
+    return v ? { ...(JSON.parse(v) as CompanyFocus), n: ++focusSeq } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Bring the opened section (or the part asked for) into view, and flash that part. */
+function useFocusScroll(focus: Focused | null) {
+  useEffect(() => {
+    if (!focus) return;
+    const timer = window.setTimeout(() => {
+      const part = focus.anchor
+        ? document.querySelector<HTMLElement>(`[data-company-focus="${focus.anchor}"]`)
+        : null;
+      const panel = document.querySelector<HTMLElement>('[data-company-panel]');
+      // The tab strip scrolls sideways on a phone: bring the open tab into it.
+      const on = panel?.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (panel && on) panel.scrollLeft = Math.max(0, on.offsetLeft - panel.offsetLeft - 16);
+      const el = part ?? panel;
+      if (!el) return;
+      el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (part) {
+        part.classList.add('company-flash');
+        window.setTimeout(() => part.classList.remove('company-flash'), 2400);
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [focus]);
+}
 
 export function CompanyScreen() {
   const { view } = useView();
-  const [tab, setTab] = useState<Tab>(takeCompanyTab);
+  const [tab, setTabNow] = useState<Tab>(takeCompanyTab);
+  const [focus, setFocus] = useState<Focused | null>(takeCompanyFocus);
   useEffect(() => {
-    tabListeners.add(setTab);
+    const open = (next: Tab, f?: CompanyFocus) => {
+      setTabNow(next);
+      setFocus(f ? { ...f, n: ++focusSeq } : null);
+    };
+    tabListeners.add(open);
     return () => {
-      tabListeners.delete(setTab);
+      tabListeners.delete(open);
     };
   }, []);
-  const c = view.companies.find((x) => x.status === 'active');
+  useFocusScroll(focus);
+  // Tapping a tab yourself puts the hint away.
+  const setTab = (next: Tab) => {
+    setTabNow(next);
+    setFocus(null);
+  };
+  // Founder exits: the company chosen at the top (you may run a subsidiary too).
+  const { company: c } = useCompany();
   if (!c) {
     // A founder sets up the company right here, not under Me (player feedback).
     if (view.me.role !== 'founder')
@@ -173,6 +251,7 @@ export function CompanyScreen() {
     if (view.setupOn)
       return (
         <>
+          <ExitHistory />
           <SetupTracker idea />
           <section className="card" data-company-setup="">
             <h2>{t('1 · Idea & industry')}</h2>
@@ -224,6 +303,11 @@ export function CompanyScreen() {
         </span>
         <Pill>{c.industryLabel}</Pill>
       </header>
+      {/* Founder exits: the companies you run, and a subsidiary you bought. */}
+      <CompanySwitcher />
+      <SubsidiaryCard c={c} onSell={() => setTab('sell')} />
+      {/* A company asleep (hibernating) says so first, with the way to wake it. */}
+      <HibernationBanner c={c} />
       {/* Founder setup: the done card hands over to the stage tracker (companies
           founded before the setup, or seeded, have none). */}
       {c.setup && <FounderSetup c={c} />}
@@ -273,7 +357,7 @@ export function CompanyScreen() {
         hint={t('Your bank, loans, deal cards and raising money')}
         badge={view.deals.filter((d) => d.yourTurn).length}
       />
-      <div className="tabs" role="tablist">
+      <div className="tabs" role="tablist" data-company-panel="">
         {tabsForStage(c.guide.index).map((id) => (
           <button
             key={id}
@@ -293,6 +377,18 @@ export function CompanyScreen() {
           </button>
         ))}
       </div>
+      {/* A stage step's "Do it now": what it asks of you, and where in this section. */}
+      {focus?.step && (
+        <StepHint
+          c={c}
+          step={focus.step}
+          onClose={() => setFocus(null)}
+          onOpen={(next, anchor) => {
+            setTabNow(next);
+            setFocus({ step: focus.step, ...(anchor ? { anchor } : {}), n: ++focusSeq });
+          }}
+        />
+      )}
       <ScreenBoundary resetKey={tab} name={`company:${tab}`}>
         {tab === 'product' && (
           // A wide screen: columns (one after the other on a phone).
@@ -303,9 +399,10 @@ export function CompanyScreen() {
             </div>
             <div className="screen-col">
               <Pivot c={c} />
+              <HibernateCard c={c} />
               <RivalsPanel c={c} />
             </div>
-            <div className="screen-col">
+            <div className="screen-col" data-company-focus="expansion">
               {/* A second city is a Growth-stage move: folded away until then. */}
               {c.guide.index >= stageAt('growth') ? (
                 <ExpansionCard c={c} />
@@ -321,13 +418,20 @@ export function CompanyScreen() {
             </div>
           </div>
         )}
-        {tab === 'roadmap' && <Roadmap c={c} />}
+        {tab === 'roadmap' && (
+          <Roadmap
+            c={c}
+            wanted={focus?.feature ? { featureId: focus.feature, by: focus.by ?? null } : null}
+          />
+        )}
         {tab === 'sales' && <SalesPipeline c={c} />}
         {tab === 'customers' && <Customers c={c} />}
+        {tab === 'branches' && <BranchesSection c={c} />}
         {tab === 'team' && <Team c={c} />}
         {tab === 'suppliers' && <Suppliers c={c} />}
         {tab === 'board' && <Board c={c} />}
         {tab === 'rules' && <Rules c={c} />}
+        {tab === 'sell' && <SellSection c={c} />}
       </ScreenBoundary>
     </>
   );
@@ -551,52 +655,45 @@ function Customers({ c }: { c: CompanyT }) {
     );
   return (
     <>
+      {/* Everyone who pays, MRR and last month's revenue from customers (round 3). */}
+      <CustomerBook c={c} />
+      {(c.businessCustomers ?? []).length === 0 && (
+        <p className="small muted">
+          {t(
+            'No local businesses buy from you yet. Walk into shops and restaurants in the City and pitch them.',
+          )}
+        </p>
+      )}
       {segs.map((s) => (
         <SegmentCard key={s.key} c={c} s={s} />
       ))}
-      <Card title={t('Business customers')}>
-        {(c.businessCustomers ?? []).length === 0 ? (
-          <Empty>
-            {t(
-              'No local businesses buy from you yet. Walk into shops and restaurants in the City and pitch them.',
-            )}
-          </Empty>
-        ) : (
-          <ul className="list">
-            {(c.businessCustomers ?? []).map((b) => (
-              <li key={b.businessId} className="spread">
-                <span>{b.name}</span>
-                <span>{t('{amount}/month', { amount: money(b.monthly, cur) })}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      <Card title={t('Pricing and spend')}>
-        <CheckHeadline checks={checks} cur={cur} />
-        <Field
-          label={t('Price per customer per month ({cur})', { cur })}
-          hint={t('Segment budgets: {budgets}', {
-            budgets: segs.map((s) => money(s.budget, cur)).join(' / '),
-          })}
-        >
-          {(id) => <input id={id} value={price} onChange={(e) => setPrice(e.target.value)} />}
-        </Field>
-        <Field label={t('Marketing per month ({cur})', { cur })}>
-          {(id) => <input id={id} value={mkt} onChange={(e) => setMkt(e.target.value)} />}
-        </Field>
-        <Field
-          label={t('Your salary per month ({cur})', { cur })}
-          hint={t('Paid by the company, taxed, and visible to investors.')}
-        >
-          {(id) => <input id={id} value={salary} onChange={(e) => setSalary(e.target.value)} />}
-        </Field>
-        <PlanChecks checks={checks} cur={cur} />
-        <p className="small muted">
-          {t('The checks update as you type, like a bank’s business-plan checks.')}
-        </p>
-        <Button onClick={() => void save()}>{t('Save')}</Button>
-      </Card>
+      <div data-company-focus="pricing">
+        <Card title={t('Pricing and spend')}>
+          <CheckHeadline checks={checks} cur={cur} />
+          <Field
+            label={t('Price per customer per month ({cur})', { cur })}
+            hint={t('Segment budgets: {budgets}', {
+              budgets: segs.map((s) => money(s.budget, cur)).join(' / '),
+            })}
+          >
+            {(id) => <input id={id} value={price} onChange={(e) => setPrice(e.target.value)} />}
+          </Field>
+          <Field label={t('Marketing per month ({cur})', { cur })}>
+            {(id) => <input id={id} value={mkt} onChange={(e) => setMkt(e.target.value)} />}
+          </Field>
+          <Field
+            label={t('Your salary per month ({cur})', { cur })}
+            hint={t('Paid by the company, taxed, and visible to investors.')}
+          >
+            {(id) => <input id={id} value={salary} onChange={(e) => setSalary(e.target.value)} />}
+          </Field>
+          <PlanChecks checks={checks} cur={cur} />
+          <p className="small muted">
+            {t('The checks update as you type, like a bank’s business-plan checks.')}
+          </p>
+          <Button onClick={() => void save()}>{t('Save')}</Button>
+        </Card>
+      </div>
     </>
   );
 }
@@ -723,32 +820,27 @@ export function Team({ c }: { c: CompanyT }) {
         ) : (
           <ul className="list">
             {c.staff.map((s) => (
-              <li key={s.id}>
-                <div className="spread">
-                  <div>
-                    <div className="item-title">{s.name}</div>
-                    <div className="small muted">
-                      {jobTitle(s.seniority, s.role)} ·{' '}
-                      {t('{amount}/mo', { amount: money(s.salary, cur) })}
-                      {s.equityBps
-                        ? ` · ${pct(s.equityBps / 10000, s.equityBps % 100 ? 2 : 0)}`
-                        : ''}{' '}
-                      · {personalityLabel(s.personality)}
-                    </div>
-                    <HireBrings b={c.teamBrings?.[s.id]} name={s.name} hired />
-                  </div>
-                  <div className="row">
-                    <Button variant="ghost" onClick={() => setRaiseFor(s)}>
-                      {t('Raise')}
-                    </Button>
-                  </div>
+              <li key={s.id} className="team-member" data-staff={s.id}>
+                <div className="item-title">{s.name}</div>
+                <div className="small muted">
+                  {jobTitle(s.seniority, s.role)} ·{' '}
+                  {t('{amount}/mo', { amount: money(s.salary, cur) })}
+                  {s.equityBps
+                    ? ` · ${pct(s.equityBps / 10000, s.equityBps % 100 ? 2 : 0)}`
+                    : ''} · {personalityLabel(s.personality)}
                 </div>
+                <HireBrings b={c.teamBrings?.[s.id]} name={s.name} hired />
                 <Bar
                   label={t('Morale')}
                   value={s.morale / 100}
                   tone={s.morale < 35 ? 'bad' : s.morale < 55 ? 'warn' : 'good'}
                 />
-                <div className="row">
+                {/* Feedback 7: every action for this person in one row under the
+                    card (Raise used to stand beside the card, off the screen's edge). */}
+                <div className="row team-actions">
+                  <Button variant="ghost" onClick={() => setRaiseFor(s)}>
+                    {t('Raise')}
+                  </Button>
                   <Confirm
                     label={t('Let go')}
                     confirmLabel={t('Let go with 2 months’ pay')}
@@ -800,7 +892,7 @@ export function Team({ c }: { c: CompanyT }) {
         ) : (
           <ul className="list">
             {pool.map((p) => (
-              <li key={p.id} className="spread">
+              <li key={p.id} className="team-member">
                 <div>
                   <div className="item-title">{p.name}</div>
                   <div className="small muted">
@@ -821,9 +913,11 @@ export function Team({ c }: { c: CompanyT }) {
                     skill={{ n: Math.round(p.skill * 100), checked: true }}
                   />
                 </div>
-                <Button variant="subtle" onClick={() => setOffer(p)}>
-                  {t('Offer')}
-                </Button>
+                <div className="row team-actions">
+                  <Button variant="subtle" onClick={() => setOffer(p)}>
+                    {t('Offer')}
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>

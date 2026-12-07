@@ -13,8 +13,18 @@ import { bankWorkView } from './bankwork.js';
 import { acceleratorView, hallOfFame } from './institutions.js';
 import { positionStatus, proRataView } from './fundops.js';
 import { barEffects, barsOf } from './lifebars.js';
-import { feedbackOn, gameplayOn, investorOn, lifeBarsOn, placesOn, shopOn } from './releases.js';
+import {
+  feedbackOn,
+  founderExitsOn,
+  gameplayOn,
+  investorOn,
+  lifeBarsOn,
+  placesOn,
+  shopOn,
+} from './releases.js';
 import { homeStyleView } from './homestyle.js';
+import { homeGuestsView } from './homeguests.js';
+import { designerView } from './designer.js';
 import { shopCatalogView } from './catalog.js';
 import { cityPlacesView } from './places.js';
 import { errandsView } from './errands.js';
@@ -35,7 +45,8 @@ import { salesWithTalk } from './salestalk.js';
 import { interviewsView } from './customer-interviews.js';
 import { founderGuide, founderPlanBase } from './founderguide.js';
 import { hiringView, teamView } from './hiring.js';
-import { founderFinanceView, friendsRoundsView } from './founderfinance.js';
+import { founderFinanceView, friendsRoundsView, roundRepayment } from './founderfinance.js';
+import { exitsView, holderName, namedWaterfall, saleView } from './companysale.js';
 import { livingView } from './living.js';
 import { bowlingOptions, golfMatchOptions, myPlayRoom, playInvites, playView } from './play.js';
 import { gamesView } from './games.js';
@@ -52,14 +63,16 @@ import { rulesFor } from './data/rules.js';
 import { markValue, ownership, waterfall } from './captable.js';
 import { clockView, gameDate } from './clock.js';
 import {
+  FURLOUGH_PAY,
   companyRunway,
   defaultAlive,
   forwardRunway,
+  marketingSpend,
   monthlyCosts,
   payrollThisMonth,
   projectedBurn,
 } from './company.js';
-import { rescuePlan } from './rescue.js';
+import { HIBERNATE_HOURS, rescuePlan } from './rescue.js';
 import { spendRate } from './ledger.js';
 import { reliability, scoreOffer, segmentFit } from './customers.js';
 import { trackRecord } from './funds.js';
@@ -91,6 +104,7 @@ import { chatIdOf } from './people.js';
 import { contactWarmth, eventCost } from './events.js';
 import { businessCustomersOf, businessesView, economyView, jobsView } from './economy.js';
 import { customerFacts, payingCustomers } from './traction.js';
+import { customerBook } from './customerbook.js';
 import { bringsOf, teamBringsView } from './team.js';
 import { introsView } from './intros.js';
 import { restView } from './rest.js';
@@ -245,7 +259,7 @@ function nextMonthOf(world: World, c: Company) {
   };
 }
 
-export function companyDetail(world: World, c: Company) {
+export function companyDetail(world: World, c: Company, viewerId: Id | null = null) {
   const m = getMarket(world, c.market);
   const cash = world.accounts[c.account]!.balance;
   const stage = nextStage(c.lastRound);
@@ -292,15 +306,8 @@ export function companyDetail(world: World, c: Company) {
     capTable: {
       rows: Object.entries(c.capTable.holdings).map(([holderId, h]) => ({
         holderId,
-        name:
-          world.players[holderId]?.name ??
-          world.funds[holderId]?.name ??
-          c.staff.find((s) => s.id === holderId)?.name ??
-          (holderId === 'pool'
-            ? 'Option pool'
-            : holderId.startsWith('bank:')
-              ? `${getMarket(world, holderId.slice(5) as MarketId).bankName} (seized)`
-              : holderId),
+        name: holderName(world, c, holderId),
+        you: holderId === viewerId,
         kind: h.kind,
         shares: h.shares,
         pct: Math.round(ownership(c.capTable, holderId) * 1000) / 10,
@@ -329,6 +336,8 @@ export function companyDetail(world: World, c: Company) {
     planBase: founderPlanBase(world, c),
     /** Real paying customers and how well the founder knows them (traction.ts). */
     traction: customerFacts(world, c),
+    /** Every customer, the one total, MRR and the month's revenue from customers (customerbook.ts). */
+    customerBook: customerBook(world, c),
     /** Founder Journey 6: the café idea, the first up-front payment and small expenses. */
     ...firstSessionView(world, c),
     rules: rulesFor(c.market, c.industry).map((r) => ({ ...r, done: !!c.compliance[r.id] })),
@@ -353,6 +362,17 @@ export function companyDetail(world: World, c: Company) {
     })),
     vetoes: c.vetoes.map((h) => world.players[h]?.name ?? world.funds[h]?.name ?? h),
     parentName: c.parentId ? (world.companies[c.parentId]?.name ?? null) : null,
+    /** Founder exits: the owning company, and the companies this one owns (subsidiaries). */
+    parentId: c.parentId ?? null,
+    subsidiaries: Object.values(world.companies)
+      .filter((x) => x.parentId === c.id && x.status === 'active')
+      .map((x) => ({ id: x.id, name: x.name, market: x.market })),
+    /** Founder exits: a subsidiary in the parent's city can be merged in. */
+    canMerge:
+      founderExitsOn(world) &&
+      !!c.parentId &&
+      world.companies[c.parentId]?.status === 'active' &&
+      world.companies[c.parentId]?.market === c.market,
     removedFounders: Object.keys(c.removedFounders),
     bannedFromRaising: c.bannedFromRaising,
     /** Investor career Phase 8: red flags deep diligence finds in company state. */
@@ -368,14 +388,7 @@ export function companyDetail(world: World, c: Company) {
     /** Available vs reserve, burn and runway in plain terms, founder loans, balance sheet (§7.4). */
     founderFinance: founderFinanceView(world, c),
     /** Illustrative exit at the model valuation: who would get what (§12). */
-    waterfallPreview: waterfall(c.capTable, valuation.value).map((l) => ({
-      ...l,
-      name:
-        world.players[l.holderId]?.name ??
-        world.funds[l.holderId]?.name ??
-        c.staff.find((s) => s.id === l.holderId)?.name ??
-        l.holderId,
-    })),
+    waterfallPreview: namedWaterfall(world, c, valuation.value, viewerId),
   };
 }
 
@@ -412,11 +425,15 @@ function dealView(world: World, d: DealCard, viewerId: Id) {
     youProposed: mine(d.proposer),
     /** Founder setup: a startup loan application's plan and the bank-side checks. */
     application: applicationView(world, d),
+    /** Founder exits: what an equity round repays of founder loans from its money (0: none). */
+    founderLoanRepay:
+      d.terms.kind === 'investment' && c ? roundRepayment(world, c, d.terms.amount) : 0,
     waterfall:
       d.terms.kind === 'acquisition' && c
         ? waterfall(c.capTable, d.terms.price).map((l) => ({
             ...l,
-            name: world.players[l.holderId]?.name ?? world.funds[l.holderId]?.name ?? 'Staff',
+            name: c ? holderName(world, c, l.holderId) : 'Staff',
+            you: l.holderId === viewerId,
           }))
         : undefined,
   };
@@ -968,6 +985,10 @@ export function playerView(
       shop: shopOn(world) ? shopCatalogView(world, p) : null,
       /** Buy mode (the feedback round; null before): what things do for you, floors and paint. */
       homeStyle: feedbackOn(world) ? homeStyleView(world, p) : null,
+      /** Who's over at home and until when (game minutes); null without the server's clock. */
+      homeGuests: homeGuestsView(world, p, clock?.now),
+      /** The interior designer (null before the feedback round): styles, budgets and the job. */
+      designer: feedbackOn(world) && !p.ai ? designerView(world, p) : null,
       /** "My purchases": your wardrobe (what you can wear, free) and the other things you keep. */
       wardrobe: wardrobeView(world, p),
       garage: (p.garage ?? (p.car ? [p.car] : [])).map((car) => ({
@@ -1025,10 +1046,14 @@ export function playerView(
     })),
     /** Founder setup (feedback note): a company started now is set up step by step. */
     setupOn: feedbackOn(world),
+    /** Founder exits: companies you sold (or held when they were sold), newest first. */
+    exits: exitsView(p),
     companies: myCompanies.map((c) => {
       const plan = c.status === 'active' ? rescuePlan(world, c, playerId) : null;
       return {
-        ...companyDetail(world, c),
+        ...companyDetail(world, c, playerId),
+        /** Founder exits: the Sell section (offers, buyers, fundamentals); null before the note. */
+        sale: c.status === 'active' ? saleView(world, p, c) : null,
         /** Why last month went the way it did (Wave 1). */
         story: c.story ?? null,
         /** The rescue plan; null when the company isn't in distress. */
@@ -1044,6 +1069,21 @@ export function playerView(
         /** Founder setup (feedback note): the tracker's steps, money, plan, answers and offices. */
         setup: c.status === 'active' ? setupView(world, c, p) : null,
         hibernating: !!c.hibernation,
+        /** Since when it hibernates, and staff pay a month asleep and awake (the Wake card). */
+        hibernation:
+          c.status === 'active'
+            ? {
+                since: c.hibernation?.since ?? null,
+                payNow: payrollThisMonth(c),
+                payFull: c.staff.reduce((a, s) => a + s.salary, 0),
+                /** About what a month asleep saves (furlough pay, no marketing). */
+                saves:
+                  c.staff.reduce((a, s) => a + s.salary - Math.round(s.salary * FURLOUGH_PAY), 0) +
+                  (c.hibernation ? 0 : marketingSpend(c)),
+                /** Founder hours it takes to furlough the team. */
+                hours: HIBERNATE_HOURS,
+              }
+            : null,
         officeDownsized: !!c.officeDownsized,
         /** Local businesses buying from this company (Wave 3), with last month's amount. */
         businessCustomers: businessCustomersOf(world, c),

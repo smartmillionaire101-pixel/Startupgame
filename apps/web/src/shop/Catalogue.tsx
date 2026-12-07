@@ -33,6 +33,8 @@ import {
   categoriesOf,
   deliveryQuote,
   finishSwatch,
+  fitChosen,
+  groupsOf,
   priced,
   wallLengthLabel,
   type CatEntry,
@@ -49,7 +51,8 @@ export const entryName = (e: CatEntry) => (e.slot ? slotLabel(e.slot) : tx(e.lab
 const variantName = (e: CatEntry, v: CatVariant) =>
   e.source === 'wall' ? t('{n} m', { n: v.ref }) : tx(v.label);
 
-const tierName = (n: number) => [t('Basic'), t('Good'), t('Luxury')][n - 1] ?? '';
+const tierName = (n: number) =>
+  [t('Basic'), t('Good'), t('Luxury'), t('Designer range')][n - 1] ?? '';
 
 export interface CatalogueProps {
   /** Online: delivered home for a fee; store: bought here, free and at once. */
@@ -203,7 +206,9 @@ function ItemPage(
   const [placed, setPlaced] = useState<{ seconds: number; message: string } | null>(null);
   const v = e.variants.find((x) => x.ref === ref) ?? e.variants[0]!;
   const price = priced(e, v, chosen);
-  const swatch = finishSwatch(e, chosen);
+  const swatch = finishSwatch(e, chosen, v);
+  // (The Designer tier comes in its own upholstery.)
+  const groups = groupsOf(e, v);
   const wearsColour = !!e.mall?.topStyle;
   const online = p.mode === 'online';
   const quote = online && shop ? deliveryQuote(shop, e, price, speed) : null;
@@ -386,8 +391,8 @@ function ItemPage(
             <span className="small muted">
               {[
                 e.variants.length > 1 ? variantName(e, v) : null,
-                ...e.groups.map((g) =>
-                  tx(g.options.find((o) => o.id === chosen[g.id])?.label ?? ''),
+                ...groups.map((g) =>
+                  tx(g.options.find((o) => o.id === fitChosen(groups, chosen)[g.id])?.label ?? ''),
                 ),
                 wearsColour ? colourName(colour) : null,
               ]
@@ -505,11 +510,11 @@ function ItemPage(
           ))}
         </fieldset>
       )}
-      {e.groups.map((g) => (
+      {groups.map((g) => (
         <fieldset key={g.id} className="cat-group" data-group={g.id}>
           <legend>{tx(g.label)}</legend>
           {g.options.map((o) => {
-            const on = chosen[g.id] === o.id;
+            const on = fitChosen(groups, chosen)[g.id] === o.id;
             return (
               <label
                 key={o.id}

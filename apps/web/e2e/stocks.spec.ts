@@ -73,7 +73,7 @@ test('a London investor sees London first, analyses a company and buys shares', 
   await analysis.getByLabel('Amount to invest').fill('5k');
   await expect(analysis.locator('[data-est-shares]')).not.toContainText('≈ 0 shares');
   await expect(analysis.getByText(/If .+ halves, you lose £2,500/)).toBeVisible();
-  await analysis.getByRole('button', { name: /^Buy at £/ }).click();
+  await analysis.getByRole('button', { name: /^Buy (at|[\d,]+ shares at about) £/ }).click();
   await expect(page.getByText(/Bought [\d,]+ shares\./)).toBeVisible();
   await expect(analysis.locator('[data-holding]')).toContainText('You hold');
   const after = await state(page);

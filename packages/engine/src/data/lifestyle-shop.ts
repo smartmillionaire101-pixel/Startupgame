@@ -2,7 +2,7 @@
  * The lifestyle shop (Wave 5): furniture for your apartment and a car.
  *
  * Furniture comes in 21 slots (Wave 6; nine in Wave 5) and three quality
- * tiers; one item per slot, sold by furniture or appliance showrooms.
+ * tiers (a fourth, Designer, for the luxe slots with DESIGNER_LUXURY_NOTE); one item per slot, sold by furniture or appliance showrooms.
  * Prices are in cost-of-living units (one adult's monthly living costs in
  * that city), so a sofa is the same effort to buy everywhere. Cars are priced
  * in cost-of-living units too, scaled per market: a car costs many more
@@ -143,7 +143,48 @@ export function shopSells(
   return slots.length ? { slots } : null;
 }
 
-type Tier = 1 | 2 | 3;
+type Tier = 1 | 2 | 3 | 4;
+
+/**
+ * Designer luxury (DESIGNER_LUXURY_NOTE): a fourth tier, "Designer", for the
+ * slots that make a room read as luxurious (velvet, marble, brass,
+ * chandeliers, statement art). Sold only in worlds with the note
+ * (shop.ts `furnitureIn`); every other world's catalogue is exactly as before.
+ */
+export const LUXE_SLOTS: readonly FurnitureSlot[] = [
+  'sofa',
+  'bed',
+  'dining',
+  'lights',
+  'art',
+  'rug',
+  'plants',
+  'wardrobe',
+  'tv',
+  'desk',
+  'books',
+  'sound',
+];
+export const isLuxeSlot = (slot: string): boolean =>
+  (LUXE_SLOTS as readonly string[]).includes(slot);
+/** The top tier a slot comes in (4 for the luxe slots). */
+export const topTierOf = (slot: string): number => (isLuxeSlot(slot) ? 4 : 3);
+
+/** Tier 4's names (translatable). */
+const LUXE_LABELS: Partial<Record<FurnitureSlot, string>> = {
+  sofa: 'Deep-buttoned velvet Chesterfield',
+  bed: 'Four-poster bed, upholstered headboard',
+  dining: 'Marble dining table, velvet chairs',
+  lights: 'Crystal chandelier',
+  art: 'Gallery wall of framed originals',
+  rug: 'Antique silk rug',
+  plants: 'Statement palms in stone urns',
+  wardrobe: 'Bespoke dressing room',
+  tv: 'Home cinema in a lacquered cabinet',
+  desk: 'Leather-topped partners desk',
+  books: 'Panelled library with a ladder',
+  sound: 'Hand-built valve hi-fi',
+};
 
 export interface FurnitureItem {
   /** `${slot}-${tier}`, e.g. 'sofa-2'. */
@@ -258,18 +299,20 @@ const LOCAL_POWER: Partial<Record<MarketId, [string, string, string]>> = {
   johannesburg: ['Load-shedding inverter', 'Inverter and lithium batteries', 'Solar and batteries'],
 };
 
-/** Price multiple per tier (basic, good, luxury). */
-const TIER_PRICE: Record<Tier, number> = { 1: 1, 2: 3, 3: 8 };
+/** Price multiple per tier (basic, good, luxury, designer). */
+const TIER_PRICE: Record<Tier, number> = { 1: 1, 2: 3, 3: 8, 4: 14 };
 
 export const FURNITURE: FurnitureItem[] = FURNITURE_SLOTS.flatMap((slot) =>
-  ([1, 2, 3] as Tier[]).map((tier) => ({
-    id: `${slot}-${tier}`,
-    slot,
-    tier,
-    label: FURNITURE_SPEC[slot].labels[tier - 1]!,
-    priceCol: Math.round(FURNITURE_SPEC[slot].priceCol * TIER_PRICE[tier] * 1000) / 1000,
-    comfort: tier,
-  })),
+  ([1, 2, 3, 4] as Tier[])
+    .filter((tier) => tier < 4 || isLuxeSlot(slot))
+    .map((tier) => ({
+      id: `${slot}-${tier}`,
+      slot,
+      tier,
+      label: tier === 4 ? LUXE_LABELS[slot]! : FURNITURE_SPEC[slot].labels[tier - 1]!,
+      priceCol: Math.round(FURNITURE_SPEC[slot].priceCol * TIER_PRICE[tier] * 1000) / 1000,
+      comfort: tier,
+    })),
 );
 
 const FURNITURE_BY_ID = new Map(FURNITURE.map((f) => [f.id, f]));
@@ -277,7 +320,7 @@ export const furnitureItem = (id: string) => FURNITURE_BY_ID.get(id);
 
 /** An item's label in a city (Wave 6: power is named locally). */
 export function furnitureLabel(f: FurnitureItem, market: MarketId): string {
-  if (f.slot === 'power') return LOCAL_POWER[market]?.[f.tier - 1] ?? f.label;
+  if (f.slot === 'power' && f.tier <= 3) return LOCAL_POWER[market]?.[f.tier - 1] ?? f.label;
   return f.label;
 }
 

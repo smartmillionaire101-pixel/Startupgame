@@ -21,6 +21,8 @@ import { locale, t, tx } from '../i18n';
 import { api } from '../api';
 import { useGame, useView } from '../store';
 import { Button, Card, ListRow, Pill, Segmented, Sparkline, Stat } from '../ui';
+import { BuyPreview, QuoteCard, SellBox } from './Liquidity';
+import { fillPlan, sharesForAmount } from '@runway/engine';
 import './stocks.css';
 
 /** What every listing carries, on either screen. */
@@ -37,6 +39,8 @@ export interface StockListing {
   yourShares: number;
   lockedUntil: number | null;
   blackout?: string | null;
+  /** Market liquidity: your block sale still working, if any. */
+  block?: { left: number } | null;
 }
 
 /** A city's exchange, as the chips and the "other exchanges" list need it. */
@@ -556,7 +560,13 @@ function BuyBox({ x, a }: { x: StockListing; a: StockAnalysis }) {
   const [limitOpen, setLimitOpen] = useState(false);
   const [limit, setLimit] = useState('');
   const spend = parseAmount(amount) ?? 0;
-  const shares = perShare > 0 ? Math.min(a.maxBuyShares, Math.floor(spend / perShare)) : 0;
+  const liq = a.liquidity;
+  // Market liquidity: what the book gives for the money (the ask, walked), else today's price.
+  const shares = liq
+    ? Math.min(a.maxBuyShares, spend > 0 ? sharesForAmount(liq.book, spend, a.brokerBps) : 0)
+    : perShare > 0
+      ? Math.min(a.maxBuyShares, Math.floor(spend / perShare))
+      : 0;
   const fee = Math.round((shares * x.price * a.brokerBps) / 10_000);
   const share = a.yourCash > 0 ? spend / a.yourCash : 1;
   const lim = parseAmount(limit) ?? 0;
@@ -656,9 +666,14 @@ function BuyBox({ x, a }: { x: StockListing; a: StockAnalysis }) {
           })}
         </p>
       )}
+      {liq && <BuyPreview liq={liq} spend={spend} cur={cur} brokerBps={a.brokerBps} />}
       <dl className="stock-kv">
-        <dt>{t('Broker’s fee ({pct})', { pct: pct(a.brokerBps / 10_000) })}</dt>
-        <dd>{money(fee, cur)}</dd>
+        {!liq && (
+          <>
+            <dt>{t('Broker’s fee ({pct})', { pct: pct(a.brokerBps / 10_000) })}</dt>
+            <dd>{money(fee, cur)}</dd>
+          </>
+        )}
         <dt>{t('Most you can buy this month')}</dt>
         <dd data-max-shares>{t('{n} shares', { n: a.maxBuyShares.toLocaleString() })}</dd>
       </dl>
@@ -682,7 +697,15 @@ function BuyBox({ x, a }: { x: StockListing; a: StockAnalysis }) {
             )
           }
         >
-          {t('Buy at {price}', { price: sharePrice(x.price, cur) })}
+          {liq
+            ? t('Buy {n} shares at about {price}', {
+                n: shares.toLocaleString(),
+                price: sharePrice(
+                  shares > 0 ? fillPlan(liq.book, 'buy', shares).avgPrice : liq.book.ask,
+                  cur,
+                ),
+              })
+            : t('Buy at {price}', { price: sharePrice(x.price, cur) })}
         </Button>
         {a.limitOrders && (
           <Button variant="subtle" onClick={() => setLimitOpen((o) => !o)}>
@@ -730,7 +753,7 @@ function BuyBox({ x, a }: { x: StockListing; a: StockAnalysis }) {
  * opens, not sent in every state; read again when the listing moves (a new
  * price, your shares), so the Buy box is never stale.
  */
-function useStockAnalysis(x: StockListing): StockAnalysis | null {
+export function useStockAnalysis(x: StockListing): StockAnalysis | null {
   const { toast } = useGame();
   const [got, setGot] = useState<{ key: string; a: StockAnalysis } | null>(null);
   const key = `${x.companyId}:${x.price}:${x.yourShares}`;
@@ -763,7 +786,10 @@ export function CompanyAnalysis({
   const cur = x.currency;
   const top = useRef<HTMLDivElement>(null);
   // Opened from a long list: start at the top of the analysis.
-  useEffect(() => top.current?.scrollIntoView?.({ block: 'start' }), [x.companyId]);
+  // A block body: whatever scrollIntoView returns must never be taken for a cleanup.
+  useEffect(() => {
+    top.current?.scrollIntoView?.({ block: 'start' });
+  }, [x.companyId]);
   if (!a)
     return (
       <div className="stack stock-analysis" data-analysis-loading={x.companyId} ref={top}>
@@ -815,6 +841,10 @@ export function CompanyAnalysis({
       <Fairness x={x} a={a} />
       <Risk a={a} />
       <News a={a} />
+      {a.liquidity && <QuoteCard name={x.name} cur={cur} liq={a.liquidity} />}
+      {a.liquidity && (
+        <SellBox x={x} liq={a.liquidity} held={a.yourShares} brokerBps={a.brokerBps} />
+      )}
       <BuyBox x={x} a={a} />
       {x.yourShares > 0 && (
         <p className="small" data-holding>

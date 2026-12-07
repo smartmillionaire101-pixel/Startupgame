@@ -17,12 +17,15 @@ import { TILE } from '../home/art';
 import type { HomePlan, Spot } from '../home/layout';
 import { LIFT_STEP } from './placement';
 import { makeCharacter, pose, setHair, type Character, type PoseId } from './character';
+import { refreshModel } from './characterModel';
 import { FIXTURE_MODEL, SLOT_MODEL, facingOf, frameOf } from './catalog';
 import { buildModel, type Model } from './furniture';
 import { Particles, fx } from './fx';
 import { GROUND_Y, STOREY, buildHouse, cutWalls, wallOf, type House } from './house';
 import { buildEstateModel } from './estate-models';
 import { buildDivider, refinish, upholstered } from './dividers';
+import { hasLuxe } from './luxeModels';
+import { fitOnInnerWall } from './wallFit';
 import { groundsFor } from '../home/grounds';
 import { Kit, disposeTree, mat } from './kit';
 import type { HomeFinish } from './finishes';
@@ -509,22 +512,32 @@ export default function Home3D(props: Home3DProps): ReactElement | null {
           ? { x: o.spot.x + o.spot.w / 2, z: o.spot.y + o.spot.h / 2, w: o.spot.w, d: o.spot.h }
           : frameOf(o.spot, ry);
       if (o.outdoor && Math.abs(Math.sin(ry)) > 0.7) [fr.w, fr.d] = [fr.d, fr.w];
+      // Round 3: on an inner wall (drawn low) a picture hangs within it.
+      const inner = !!o.spot.wall && !o.outdoor && outerWallOf(plan, o.spot) === null;
+      const standing = inner && id === 'art' && (o.tier ?? 1) >= 4 && hasLuxe(id);
       const model = buildEstateModel(id, {
         w: fr.w,
         d: fr.d,
         tier: o.tier ?? 1,
         seed: Math.round(o.spot.x * 7 + o.spot.y),
-        // Shop note: a sofa's finish is its upholstery (a forest velvet, a walnut brown).
-        ...(o.finish && o.owned && upholstered(o.slot ?? id)
-          ? { tint: o.finish }
-          : // Wave 12: the reference's deep green velvet sofa in a well-off home.
-            o.slot === 'sofa' && (o.tier ?? 1) >= 2
-            ? { tint: '#1f6e52' }
-            : {}),
+        ...(standing ? { standing: true } : {}),
+        // Designer luxury: the Designer tier takes its finish as its velvet and wood.
+        ...((o.tier ?? 1) >= 4 && hasLuxe(id)
+          ? o.finish && o.owned
+            ? { tint: o.finish }
+            : {}
+          : // Shop note: a sofa's finish is its upholstery (a forest velvet, a walnut brown).
+            o.finish && o.owned && upholstered(o.slot ?? id)
+            ? { tint: o.finish }
+            : // Wave 12: the reference's deep green velvet sofa in a well-off home.
+              o.slot === 'sofa' && (o.tier ?? 1) >= 2
+              ? { tint: '#1f6e52' }
+              : {}),
       });
       const g = model.group;
       // Shop note: the finish you bought (its wood, or its biggest part, takes the colour).
-      if (o.finish && o.owned && !upholstered(o.slot ?? id)) refinish(g, o.finish);
+      if (o.finish && o.owned && !upholstered(o.slot ?? id) && !g.userData.luxe)
+        refinish(g, o.finish);
       // Outdoors (the cars, the loungers) is down on the lawn, a storey or two below you upstairs.
       g.position.set(fr.x, o.outdoor ? GROUND_Y + 0.03 - (plan.level ?? 0) * STOREY : 0, fr.z);
       g.rotation.y = ry;
@@ -543,14 +556,22 @@ export default function Home3D(props: Home3DProps): ReactElement | null {
         }
       }
       // A picture hung higher or lower.
-      if (o.spot.wall && o.spot.lift) g.position.y += o.spot.lift * LIFT_STEP;
+      const lift = o.spot.wall && o.spot.lift ? o.spot.lift * LIFT_STEP : 0;
+      g.position.y += lift;
+      let fitScale = 1;
+      if (inner && !standing) {
+        const fit = fitOnInnerWall(g, fr.d, lift);
+        fitScale = fit.scale;
+        g.scale.setScalar(fit.scale);
+        g.position.add(fit.offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), ry));
+      }
       g.traverse((c) => (c.userData.obj = o.id));
       g.userData.obj = o.id;
       const wall = o.spot.wall ? outerWallOf(plan, o.spot) : null;
       placed.set(o.id, { obj: o, model, group: g, ry, wall });
       root.add(g);
       for (const l of model.lamps) {
-        const p = l.pos.clone();
+        const p = l.pos.clone().multiplyScalar(fitScale);
         p.applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
         p.add(g.position);
         lampsOut.push({ ...l, pos: p });
@@ -858,6 +879,8 @@ export default function Home3D(props: Home3DProps): ReactElement | null {
     const stage = stageRef.current;
     if (!stage) return;
     const chars = new Map<string, Character>();
+    /** Each person's look but their hair (a new top or skin from the wardrobe: built again). */
+    const dressed = new Map<string, string>();
     const last = new Map<
       string,
       { x: number; y: number; ry: number; moving: number; hair: string }
@@ -919,6 +942,7 @@ export default function Home3D(props: Home3DProps): ReactElement | null {
         if (!ids.has(id)) {
           stage.scene.remove(c.root);
           chars.delete(id);
+          dressed.delete(id);
           last.delete(id);
           busy = true;
         }
@@ -931,9 +955,19 @@ export default function Home3D(props: Home3DProps): ReactElement | null {
       }
       for (const [n, p] of people.entries()) {
         let c = chars.get(p.id);
+        const { hairStyle: _hs, hair: _h, facialHair: _fh, headwear: _hw, ...clothes } = p.look;
+        const dress = JSON.stringify(clothes);
+        if (c && dressed.get(p.id) !== dress) {
+          // Dressed anew (the wardrobe, the creator) while here: the person is built again.
+          stage.scene.remove(c.root);
+          refreshModel(c);
+          disposeTree(c.root);
+          c = undefined;
+        }
         if (!c) {
           c = makeCharacter(p.look, p.id);
           chars.set(p.id, c);
+          dressed.set(p.id, dress);
           stage.scene.add(c.root);
           busy = true;
         }
@@ -1247,9 +1281,22 @@ export default function Home3D(props: Home3DProps): ReactElement | null {
     const hook = {
       me: () => {
         const c = chars.get('me');
-        return c
-          ? { ...mePose, box: screenBoxOf(c.root, stage.camera), y: c.body.position.y }
-          : null;
+        if (!c) return null;
+        // What you wear here, and the colours drawn (the feedback: the same look as in the city).
+        const colours = new Set<string>();
+        c.root.traverseVisible((o) => {
+          const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+          if ((o as THREE.Mesh).isMesh && m?.color) colours.add(`#${m.color.getHexString()}`);
+        });
+        const { skin, hair, hairStyle, top, bottom } = c.look;
+        return {
+          ...mePose,
+          box: screenBoxOf(c.root, stage.camera),
+          y: c.body.position.y,
+          look: { skin, hair, hairStyle, top, bottom },
+          hairDrawn: (c.hair.userData.style as string | undefined) ?? null,
+          colours: [...colours],
+        };
       },
       objAt: (id: string) => {
         const o = placedRef.current.get(id);
