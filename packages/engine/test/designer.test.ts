@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
-import { BUDGETS, EXTRAS_BY_HOME, FEE_MIN_COL, designPlan } from '../src/designer.js';
-import { EXTRAS_PER_SLOT } from '../src/data/home-style.js';
+import {
+  BUDGETS,
+  CITY_STYLES,
+  DESIGN_STYLES,
+  EXTRAS_BY_HOME,
+  FEE_MIN_COL,
+  designPlan,
+} from '../src/designer.js';
+import { EXTRAS_PER_SLOT, finishSpec } from '../src/data/home-style.js';
+import { OPTION_GROUPS } from '../src/data/catalog.js';
+import { MARKET_IDS } from '../src/data/markets.js';
 import { furnitureItem } from '../src/data/lifestyle-shop.js';
 import { col } from '../src/helpers.js';
 import { scale } from '../src/money.js';
@@ -85,6 +94,76 @@ describe('designer: plans that fit the home and the budget', () => {
           expect(Object.keys(p.floors).sort()).toEqual([...ROOMS].sort());
           expect(p.wall).toBeTruthy();
         }
+  });
+
+  it('every city’s own style × budget × take: within budget, real items, one per slot, its own finishes', () => {
+    let w = careerWorld(42, [...MARKET_IDS]);
+    w = run(w, null, { type: 'system.announce', id: GAMEPLAY_NOTE, text: 'Notes.' }).world;
+    for (const market of MARKET_IDS) {
+      const id = `u_${market}`.replace(/-/g, '_');
+      w = produce(addFounder(w, id, market), (d) => {
+        d.accounts[d.players[id]!.accounts.local]!.balance += 50_000_000_00;
+      });
+      const p0 = w.players[id]!;
+      const m = w.markets[market]!;
+      const city = CITY_STYLES[market];
+      for (const budget of BUDGET_IDS)
+        for (const seed of [0, 1, 2, 3]) {
+          const p = designPlan(w, p0, { style: 'local', budget, seed, rooms: ROOMS });
+          const tag = `${market}/${budget}/${seed}`;
+          expect(p.total, tag).toBeLessThanOrEqual(scale(col(m), BUDGETS[budget].capCol));
+          const mains = p.lines.filter((l) => l.action !== 'extra');
+          expect(mains.length, tag).toBeGreaterThan(0);
+          expect(new Set(mains.map((l) => l.slot)).size, tag).toBe(mains.length);
+          for (const l of p.lines) {
+            const f = furnitureItem(l.itemId);
+            expect(f, `${tag} ${l.itemId}`).toBeDefined();
+            expect(f!.slot).toBe(l.slot);
+            expect(['laptop', 'wifi', 'power', 'gaming']).not.toContain(l.slot);
+          }
+          const extras = p.lines.filter((l) => l.action === 'extra');
+          expect(extras.length, tag).toBeLessThanOrEqual(EXTRAS_BY_HOME[p0.lifestyleTier]!);
+          for (const e of extras) expect(city.extras, tag).toContain(e.slot);
+          const items = p.lines.reduce((n, l) => n + l.price, 0);
+          expect(p.total, tag).toBe(items + p.finishCost + p.fee - p.credit);
+          // The city's own paint and floors (or, when money's short, the free ones).
+          const free = (surface: 'floor' | 'wall', f: string) =>
+            finishSpec(surface, f)?.priceCol === 0;
+          if (!free('wall', p.wall!)) expect(city.walls, tag).toContain(p.wall);
+          const allowed = [...city.floors, ...city.bedFloors, ...city.wetFloors];
+          for (const f of Object.values(p.floors))
+            if (!free('floor', f)) expect(allowed, tag).toContain(f);
+          if (budget !== 'essentials') {
+            expect(city.walls, tag).toContain(p.wall);
+            for (const f of Object.values(p.floors)) expect(allowed, tag).toContain(f);
+          }
+        }
+    }
+  });
+
+  it('each city’s style is its own: real finishes, small extras, no two alike', () => {
+    const woods = OPTION_GROUPS.woodFinish.options.map((o) => o.id);
+    for (const market of MARKET_IDS) {
+      const s = CITY_STYLES[market];
+      expect(s.label.length, market).toBeGreaterThan(3);
+      expect(s.blurb.length, market).toBeGreaterThan(60);
+      expect(s.swatch, market).toMatch(/^#[0-9a-f]{6}$/i);
+      for (const f of s.finishes) expect(woods, market).toContain(f);
+      for (const f of [...s.floors, ...s.bedFloors, ...s.wetFloors])
+        expect(finishSpec('floor', f), `${market} ${f}`).toBeDefined();
+      for (const f of s.walls) expect(finishSpec('wall', f), `${market} ${f}`).toBeDefined();
+      expect(s.extras, market).not.toContain('rug');
+      for (const x of [...s.focus, ...s.extras])
+        expect(['laptop', 'wifi', 'power', 'gaming'], market).not.toContain(x);
+    }
+    const all = MARKET_IDS.map((k) => CITY_STYLES[k]);
+    const generic = Object.values(DESIGN_STYLES).map((s) => s.label);
+    expect(new Set(all.map((s) => s.label)).size).toBe(all.length);
+    for (const s of all) expect(generic).not.toContain(s.label);
+    expect(new Set(all.map((s) => s.swatch)).size).toBe(all.length);
+    const look = (s: (typeof all)[number]) =>
+      `${s.walls.join()}|${s.floors.join()}|${s.finishes.join()}|${s.focus.join()}`;
+    expect(new Set(all.map(look)).size).toBe(all.length);
   });
 
   it('a bigger budget buys better things', () => {

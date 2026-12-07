@@ -620,6 +620,7 @@ export {
 } from './homeguests.js';
 export {
   BUDGETS as DESIGN_BUDGETS,
+  CITY_STYLES,
   DESIGN_STYLES,
   EXTRAS_BY_HOME,
   designPlan,

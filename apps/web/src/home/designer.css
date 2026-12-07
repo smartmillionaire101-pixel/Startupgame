@@ -180,3 +180,11 @@
   flex: 1 1 100%;
   min-width: 0;
 }
+.designer-city {
+  font-weight: 500;
+  color: var(--muted);
+}
+/* The city's own style: a longer story, the full width. */
+.designer-style[data-designer-style='local'] {
+  grid-column: 1 / -1;
+}

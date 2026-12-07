@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DESIGN_STYLES, EXTRAS_BY_HOME, FURNITURE_SLOTS } from '@runway/engine';
+import { CITY_STYLES, DESIGN_STYLES, EXTRAS_BY_HOME, FURNITURE_SLOTS } from '@runway/engine';
 import {
   blockedTiles,
   floorsFor,
@@ -117,34 +117,36 @@ describe('guests each get a spot of their own', () => {
 
 describe('the designer’s fully furnished home still fits', () => {
   const sold = FURNITURE_SLOTS.filter((s) => !['laptop', 'wifi', 'power', 'gaming'].includes(s));
+  const styles = { ...DESIGN_STYLES, ...CITY_STYLES };
   for (const tier of [1, 2, 3, 4, 5])
-    it(`tier ${tier}: every slot it sells, plus up to ${EXTRAS_BY_HOME[tier]} extras, placed with every path clear`, () => {
+    it(`tier ${tier}: every slot it sells, plus up to ${EXTRAS_BY_HOME[tier]} extras in each style (every city’s too), placed with every path clear`, () => {
       const plan = floorsFor(tier, homeSpecOf(null, tier))[0]!;
       const owned = new Set(sold.filter((s) => plan.slots[s]));
-      // The extras the plan likes best (decor that stands on the floor or hangs).
-      const likes = [...new Set(Object.values(DESIGN_STYLES).flatMap((x) => x.extras))].filter(
-        (s) => MOVABLE.has(s),
-      );
-      const extras = Array.from({ length: EXTRAS_BY_HOME[tier]! }, (_, i) =>
-        extraKey(likes[i % likes.length]!, `x${i}`),
-      ).filter((k) => (owned as Set<string>).has(k.split('#')[0]!));
-      const out = withPlacements(plan, owned, {}, extras);
-      const all = new Set([...owned, ...extras]);
-      for (const k of extras) expect(out.slots[k], k).toBeDefined();
-      const g = gridOf(out, all);
-      for (const [k, s] of Object.entries(out.slots))
-        if (all.has(k) && !s.wall)
-          expect(findPath(g, out.door, s.interact), `${k} reachable`).not.toBeNull();
-      // Nothing that stands on the floor stands on anything else.
-      const seen = new Map<string, string>();
-      for (const [k, s] of Object.entries(out.slots)) {
-        if (!all.has(k) || s.wall || !s.blocked) continue;
-        for (let x = s.x; x < s.x + s.w; x++)
-          for (let y = s.y; y < s.y + s.h; y++) {
-            const t = key(x, y);
-            expect(seen.get(t), `${k} on ${seen.get(t)} at ${t}`).toBeUndefined();
-            seen.set(t, k);
-          }
+      for (const [name, style] of Object.entries(styles)) {
+        // The extras the style likes (decor that stands on the floor or hangs).
+        const likes = style.extras.filter((s) => MOVABLE.has(s));
+        if (!likes.length) continue;
+        const extras = Array.from({ length: EXTRAS_BY_HOME[tier]! }, (_, i) =>
+          extraKey(likes[i % likes.length]!, `x${i}`),
+        ).filter((k) => (owned as Set<string>).has(k.split('#')[0]!));
+        const out = withPlacements(plan, owned, {}, extras);
+        const all = new Set([...owned, ...extras]);
+        for (const k of extras) expect(out.slots[k], `${name} ${k}`).toBeDefined();
+        const g = gridOf(out, all);
+        for (const [k, s] of Object.entries(out.slots))
+          if (all.has(k) && !s.wall)
+            expect(findPath(g, out.door, s.interact), `${name} ${k} reachable`).not.toBeNull();
+        // Nothing that stands on the floor stands on anything else.
+        const seen = new Map<string, string>();
+        for (const [k, s] of Object.entries(out.slots)) {
+          if (!all.has(k) || s.wall || !s.blocked) continue;
+          for (let x = s.x; x < s.x + s.w; x++)
+            for (let y = s.y; y < s.y + s.h; y++) {
+              const t = key(x, y);
+              expect(seen.get(t), `${k} on ${seen.get(t)} at ${t}`).toBeUndefined();
+              seen.set(t, k);
+            }
+        }
       }
     });
 });

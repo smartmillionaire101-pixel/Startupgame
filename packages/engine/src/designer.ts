@@ -143,35 +143,149 @@ export const DESIGN_STYLES: Record<Exclude<DesignStyleId, 'local'>, DesignStyle>
   },
 };
 
-/** The city's own style: a base style with the city's palette. */
-const LOCAL_STYLE: Record<MarketId, { base: keyof typeof DESIGN_STYLES } & Partial<DesignStyle>> = {
-  lagos: { base: 'afro', walls: ['clay', 'white'], floors: ['parquet-dark', 'tile'] },
-  nairobi: { base: 'afro', walls: ['sage', 'clay'], floors: ['parquet', 'stone'] },
-  accra: { base: 'afro', walls: ['clay', 'sage'], floors: ['tile', 'parquet-dark'] },
-  freetown: { base: 'afro', walls: ['sage', 'white'], floors: ['tile', 'parquet'] },
-  kigali: { base: 'afro', walls: ['sage', 'white'], floors: ['parquet', 'oak'] },
-  johannesburg: {
-    base: 'industrial',
+/**
+ * Each city's own style (player request: "give each city its own style"):
+ * a design tradition of the place, in the catalogue's own finishes, floors,
+ * paints and decor. Its name is shown with the city ("Victorian townhouse ·
+ * London"). Extras stay small things (lamps, art, plants, books, speakers)
+ * so they always fit.
+ */
+export const CITY_STYLES: Record<MarketId, DesignStyle> = {
+  lagos: {
+    label: 'Afro-luxe',
+    blurb:
+      'Polished marble and dark parquet, terracotta walls, walnut and velvet, adire and aso-oke cushions, bold Nigerian contemporary art, brass lamps and a serious sound system.',
+    finishes: ['walnut', 'green'],
+    floors: ['marble', 'parquet-dark'],
+    bedFloors: ['parquet-dark', 'carpet'],
+    wetFloors: ['marble', 'stone'],
     walls: ['clay', 'charcoal'],
-    floors: ['concrete', 'parquet'],
+    focus: ['sofa', 'art', 'sound', 'lights', 'tv', 'dining'],
+    extras: ['art', 'lights', 'sound', 'plants'],
+    swatch: '#a0522d',
   },
-  cairo: { base: 'luxury', walls: ['clay', 'white'], floors: ['stone', 'checker'] },
-  dubai: { base: 'luxury', walls: ['white', 'navy'], floors: ['marble', 'cream'] },
-  london: { base: 'scandi', walls: ['navy', 'sage'], floors: ['parquet', 'carpet'] },
-  'san-francisco': { base: 'modern', walls: ['white', 'sage'], floors: ['oak', 'concrete'] },
+  nairobi: {
+    label: 'Swahili coastal',
+    blurb:
+      'Whitewashed walls and cool stone floors, Lamu-style carved wood, kikoi and kanga cushions, woven sisal, Kenyan photography, a big table for guests and potted palms.',
+    finishes: ['oak', 'walnut'],
+    floors: ['stone', 'parquet'],
+    bedFloors: ['parquet', 'carpet'],
+    wetFloors: ['tile', 'stone'],
+    walls: ['white', 'sage'],
+    focus: ['dining', 'plants', 'books', 'sofa', 'rug', 'bed'],
+    extras: ['plants', 'books', 'art'],
+    swatch: '#2f8f83',
+  },
+  accra: {
+    label: 'Kente modern',
+    blurb:
+      'Bright white and soft rose walls, cool tiles, kente and batik in gold, green and red, Adinkra symbols on framed prints, a carved hardwood dining table and leafy plants.',
+    finishes: ['green', 'walnut'],
+    floors: ['tile', 'parquet'],
+    bedFloors: ['parquet', 'oak'],
+    wetFloors: ['cream', 'tile'],
+    walls: ['blush', 'white'],
+    focus: ['art', 'rug', 'sofa', 'dining', 'lights', 'plants'],
+    extras: ['art', 'plants', 'books'],
+    swatch: '#e0a526',
+  },
+  freetown: {
+    label: 'Krio board house',
+    blurb:
+      'Timber-clad walls like a Krio board house, sage shutters, polished wooden floors, gara tie-dye cloth, a reading corner full of books, a veranda chair and ferns in pots.',
+    finishes: ['oak', 'white'],
+    floors: ['oak', 'parquet'],
+    bedFloors: ['oak', 'carpet'],
+    wetFloors: ['tile', 'cream'],
+    walls: ['timber', 'sage'],
+    focus: ['books', 'dining', 'plants', 'sofa', 'art', 'wardrobe'],
+    extras: ['plants', 'books', 'lights'],
+    swatch: '#7a9e7e',
+  },
+  kigali: {
+    label: 'Imigongo modern',
+    blurb:
+      'The bold black, white and russet geometry of Imigongo on the walls and art, polished concrete, agaseke woven baskets, clean black-ash furniture and plenty of green.',
+    finishes: ['black', 'oak'],
+    floors: ['concrete', 'oak'],
+    bedFloors: ['oak', 'parquet'],
+    wetFloors: ['cream', 'concrete'],
+    walls: ['white', 'charcoal'],
+    focus: ['art', 'rug', 'plants', 'lights', 'bed', 'desk'],
+    extras: ['art', 'plants', 'lights'],
+    swatch: '#8b2c23',
+  },
+  johannesburg: {
+    label: 'Maboneng loft',
+    blurb:
+      'Exposed concrete, steel and reclaimed wood, black ash, Ndebele-pattern accents, gallery and street art, Edison lamps, a long desk and big speakers.',
+    finishes: ['black', 'walnut'],
+    floors: ['concrete', 'checker'],
+    bedFloors: ['parquet-dark', 'concrete'],
+    wetFloors: ['concrete', 'tile'],
+    walls: ['navy', 'charcoal'],
+    focus: ['sound', 'lights', 'sofa', 'desk', 'books', 'art'],
+    extras: ['sound', 'lights', 'books'],
+    swatch: '#4a4f55',
+  },
+  cairo: {
+    label: 'Mashrabiya',
+    blurb:
+      'Carved walnut in the spirit of mashrabiya screens, Islamic geometric tiles underfoot, brass lanterns, kilims and Egyptian cotton, calligraphy art and a low table for tea.',
+    finishes: ['walnut', 'black'],
+    floors: ['checker', 'stone'],
+    bedFloors: ['carpet', 'stone'],
+    wetFloors: ['stone', 'tile'],
+    walls: ['white', 'clay'],
+    focus: ['rug', 'lights', 'dining', 'art', 'sofa', 'books'],
+    extras: ['lights', 'art', 'books'],
+    swatch: '#c08a3e',
+  },
+  dubai: {
+    label: 'Arabesque luxe',
+    blurb:
+      'White marble and cream carpets, arabesque patterns, gold-toned lamps, plush majlis-style seating in velvet, a walk-in wardrobe, a cinema screen and orchids.',
+    finishes: ['white', 'green'],
+    floors: ['marble', 'cream'],
+    bedFloors: ['carpet', 'marble'],
+    wetFloors: ['marble', 'cream'],
+    walls: ['white', 'navy'],
+    focus: ['sofa', 'bed', 'lights', 'tv', 'wardrobe', 'dining'],
+    extras: ['lights', 'art', 'plants'],
+    swatch: '#d4af37',
+  },
+  london: {
+    label: 'Victorian townhouse',
+    blurb:
+      'A Victorian terrace: deep navy and sage walls, parquet, checkerboard tiles in the bathroom, walnut, a deep buttoned sofa, a library wall, framed prints and pot plants.',
+    finishes: ['walnut', 'green'],
+    floors: ['parquet', 'carpet'],
+    bedFloors: ['carpet', 'parquet'],
+    wetFloors: ['checker', 'tile'],
+    walls: ['navy', 'sage'],
+    focus: ['books', 'sofa', 'lights', 'art', 'bed', 'rug'],
+    extras: ['books', 'art', 'lights', 'plants'],
+    swatch: '#2f4163',
+  },
+  'san-francisco': {
+    label: 'California casual',
+    blurb:
+      'Mid-century California: light oak and walnut, white walls, warm wood floors, a low sofa, a good desk and a coffee machine, succulents and fiddle-leaf figs in the sun.',
+    finishes: ['oak', 'walnut'],
+    floors: ['oak', 'parquet'],
+    bedFloors: ['oak', 'carpet'],
+    wetFloors: ['tile', 'cream'],
+    walls: ['white', 'blush'],
+    focus: ['sofa', 'plants', 'desk', 'coffee', 'lights', 'bed'],
+    extras: ['plants', 'lights', 'books'],
+    swatch: '#e8b04b',
+  },
 };
 
-export function styleOf(id: DesignStyleId, market: MarketId, city: string): DesignStyle {
+export function styleOf(id: DesignStyleId, market: MarketId): DesignStyle {
   if (id !== 'local') return DESIGN_STYLES[id];
-  const l = LOCAL_STYLE[market] ?? { base: 'modern' as const };
-  const { base, ...over } = l;
-  const b = DESIGN_STYLES[base];
-  return {
-    ...b,
-    ...over,
-    label: `${city} style`,
-    blurb: `How people do it in ${city}: ${b.blurb.charAt(0).toLowerCase()}${b.blurb.slice(1)}`,
-  };
+  return CITY_STYLES[market] ?? DESIGN_STYLES.modern;
 }
 
 interface DesignBudget {
@@ -236,7 +350,7 @@ export function designPlan(world: World, me: Player, o: DesignOptions) {
   const m = getMarket(world, me.market);
   const c = col(m);
   const budget = BUDGETS[o.budget];
-  const style = styleOf(o.style, m.id, m.data.name);
+  const style = styleOf(o.style, m.id);
   const cap = scale(c, budget.capCol);
   const rng = deriveRng(world.seed, 'designer', me.id, o.style, o.budget, o.seed);
   const keep = o.keep ?? true;
@@ -309,22 +423,10 @@ export function designPlan(world: World, me: Player, o: DesignOptions) {
     return { gross, fee, total: gross + fee - credit };
   };
   let plan = build();
-  // Over budget: free finishes, then lower tiers (least important first), then fewer things.
+  // Over budget: lower tiers outside the style's focus first (the paint and
+  // floors are what make the city's look), then free finishes, then lower
+  // tiers anywhere, then fewer things.
   const over = () => totalOf(plan.lines, plan.credit).total > cap;
-  if (over()) {
-    floors = Object.fromEntries(
-      Object.entries(floors).map(([r, id]) => {
-        if (finishPrice('floor', id) === 0) return [r, id];
-        const free = [...style.floors, ...style.bedFloors, ...style.wetFloors].find(
-          (x) => finishPrice('floor', x) === 0,
-        );
-        return [r, free ?? 'oak'];
-      }),
-    );
-    if (wall && finishPrice('wall', wall) > 0)
-      wall = style.walls.find((x) => finishPrice('wall', x) === 0) ?? 'white';
-    plan = build();
-  }
   const cut = (can: (slot: string, tier: number) => boolean, to: (tier: number) => number) => {
     for (let changed = true; changed && over();) {
       changed = false;
@@ -342,6 +444,21 @@ export function designPlan(world: World, me: Player, o: DesignOptions) {
     (s, t) => t > 1 && !style.focus.includes(s),
     (t) => t - 1,
   );
+  // Still over: the free floors and paint (the style's own when it has one).
+  if (over()) {
+    floors = Object.fromEntries(
+      Object.entries(floors).map(([r, id]) => {
+        if (finishPrice('floor', id) === 0) return [r, id];
+        const free = [...style.floors, ...style.bedFloors, ...style.wetFloors].find(
+          (x) => finishPrice('floor', x) === 0,
+        );
+        return [r, free ?? 'oak'];
+      }),
+    );
+    if (wall && finishPrice('wall', wall) > 0)
+      wall = style.walls.find((x) => finishPrice('wall', x) === 0) ?? 'white';
+    plan = build();
+  }
   cut(
     (_, t) => t > 1,
     (t) => t - 1,
@@ -509,7 +626,7 @@ function jobView(world: World, p: Player, j: DesignerJob) {
   const m = getMarket(world, p.market);
   return {
     ...j,
-    styleLabel: styleOf(j.style as DesignStyleId, m.id, m.data.name).label,
+    styleLabel: styleOf(j.style as DesignStyleId, m.id).label,
     lines: j.lines.map((l) => {
       const f = furnitureItem(l.itemId);
       const had = p.home?.items.find((x) => x.slot === l.slot);
@@ -552,8 +669,15 @@ export function designerView(world: World, p: Player) {
   return {
     designer: { id: d.id, name: d.name, gender: d.gender },
     styles: (['modern', 'afro', 'luxury', 'scandi', 'industrial', 'local'] as const).map((id) => {
-      const s = styleOf(id, m.id, m.data.name);
-      return { id, label: s.label, blurb: s.blurb, swatch: s.swatch };
+      const s = styleOf(id, m.id);
+      // A city's own style names the city too ("Victorian townhouse · London").
+      return {
+        id,
+        label: s.label,
+        blurb: s.blurb,
+        swatch: s.swatch,
+        ...(id === 'local' ? { city: m.data.name } : {}),
+      };
     }),
     budgets: (Object.keys(BUDGETS) as DesignBudgetId[]).map((id) => ({
       id,

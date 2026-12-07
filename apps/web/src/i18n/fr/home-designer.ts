@@ -52,6 +52,37 @@ export const homeDesigner: Record<string, string> = {
   Industrial: 'Industriel',
   'Black ash, polished concrete, charcoal walls, good speakers.':
     'Frêne noir, béton ciré, murs anthracite, de bonnes enceintes.',
+  // Each city's own style (designer.ts CITY_STYLES).
+  'Afro-luxe': 'Afro-luxe',
+  'Polished marble and dark parquet, terracotta walls, walnut and velvet, adire and aso-oke cushions, bold Nigerian contemporary art, brass lamps and a serious sound system.':
+    'Marbre poli et parquet foncé, murs terre cuite, noyer et velours, coussins en adire et aso-oke, art contemporain nigérian audacieux, lampes en laiton et une vraie chaîne hi-fi.',
+  'Swahili coastal': 'Côte swahilie',
+  'Whitewashed walls and cool stone floors, Lamu-style carved wood, kikoi and kanga cushions, woven sisal, Kenyan photography, a big table for guests and potted palms.':
+    'Murs blanchis à la chaux et sols en pierre fraîche, bois sculpté façon Lamu, coussins en kikoi et kanga, sisal tressé, photographie kényane, une grande table pour les invités et des palmiers en pot.',
+  'Kente modern': 'Kente moderne',
+  'Bright white and soft rose walls, cool tiles, kente and batik in gold, green and red, Adinkra symbols on framed prints, a carved hardwood dining table and leafy plants.':
+    'Murs blanc éclatant et rose tendre, carrelage frais, kente et batik or, vert et rouge, symboles adinkra en estampes encadrées, une table sculptée en bois dur et des plantes luxuriantes.',
+  'Krio board house': 'Maison krio en bois',
+  'Timber-clad walls like a Krio board house, sage shutters, polished wooden floors, gara tie-dye cloth, a reading corner full of books, a veranda chair and ferns in pots.':
+    'Murs habillés de bois comme une maison krio, volets vert sauge, parquet ciré, tissus gara teints à la main, un coin lecture plein de livres, un fauteuil de véranda et des fougères en pot.',
+  'Imigongo modern': 'Imigongo moderne',
+  'The bold black, white and russet geometry of Imigongo on the walls and art, polished concrete, agaseke woven baskets, clean black-ash furniture and plenty of green.':
+    'La géométrie audacieuse noire, blanche et rousse de l’imigongo aux murs et dans l’art, béton ciré, paniers tressés agaseke, meubles épurés en frêne noir et beaucoup de verdure.',
+  'Maboneng loft': 'Loft de Maboneng',
+  'Exposed concrete, steel and reclaimed wood, black ash, Ndebele-pattern accents, gallery and street art, Edison lamps, a long desk and big speakers.':
+    'Béton brut, acier et bois de récupération, frêne noir, touches de motifs ndebele, art de galerie et street art, ampoules Edison, un long bureau et de grosses enceintes.',
+  Mashrabiya: 'Moucharabieh',
+  'Carved walnut in the spirit of mashrabiya screens, Islamic geometric tiles underfoot, brass lanterns, kilims and Egyptian cotton, calligraphy art and a low table for tea.':
+    'Noyer sculpté dans l’esprit des moucharabiehs, carreaux à motifs géométriques islamiques au sol, lanternes en laiton, kilims et coton égyptien, calligraphies et une table basse pour le thé.',
+  'Arabesque luxe': 'Arabesque luxe',
+  'White marble and cream carpets, arabesque patterns, gold-toned lamps, plush majlis-style seating in velvet, a walk-in wardrobe, a cinema screen and orchids.':
+    'Marbre blanc et moquette crème, motifs arabesques, lampes dorées, assises moelleuses en velours façon majlis, un dressing, un écran de cinéma et des orchidées.',
+  'Victorian townhouse': 'Maison victorienne',
+  'A Victorian terrace: deep navy and sage walls, parquet, checkerboard tiles in the bathroom, walnut, a deep buttoned sofa, a library wall, framed prints and pot plants.':
+    'Une maison mitoyenne victorienne : murs bleu marine profond et vert sauge, parquet, damier dans la salle de bain, noyer, un canapé capitonné, un mur de bibliothèque, des gravures encadrées et des plantes en pot.',
+  'California casual': 'Décontracté californien',
+  'Mid-century California: light oak and walnut, white walls, warm wood floors, a low sofa, a good desk and a coffee machine, succulents and fiddle-leaf figs in the sun.':
+    'La Californie mid-century : chêne clair et noyer, murs blancs, parquet chaleureux, un canapé bas, un bon bureau et une machine à café, des succulentes et des figuiers lyre au soleil.',
   Essentials: 'L’essentiel',
   'No expense spared': 'Sans compter',
   'Nobody’s over.': 'Personne n’est là.',

@@ -188,7 +188,10 @@ export function DesignerSheet({
             />
             <span className="designer-swatch" style={{ background: s.swatch }} aria-hidden="true" />
             <span>
-              <b>{tx(s.label)}</b>
+              <b>
+                {tx(s.label)}
+                {'city' in s && s.city ? <span className="designer-city"> · {s.city}</span> : null}
+              </b>
               <small>{tx(s.blurb)}</small>
             </span>
           </label>
