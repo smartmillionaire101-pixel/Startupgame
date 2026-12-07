@@ -399,9 +399,19 @@ export class Story {
     this.segments.push({ name, from: this.frame, joinedOnly: opts.joinedOnly });
   }
 
-  /** Drag across the screen (a pan on the map), smoothly over `ms`. */
-  async drag(from: { x: number; y: number }, to: { x: number; y: number }, ms = 1500) {
+  /**
+   * Drag across the screen, smoothly over `ms`: on the map a plain drag pans
+   * and `turn` (Shift-drag) orbits the camera round the city.
+   */
+  async drag(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    ms = 1500,
+    opts: { turn?: boolean } = {},
+  ) {
     const mouse = this.page.mouse;
+    const kb = this.page.keyboard;
+    if (opts.turn) await kb.down('Shift');
     await mouse.move(from.x, from.y);
     await mouse.down();
     const n = Math.max(1, Math.round(ms / FRAME_MS));
@@ -412,6 +422,19 @@ export class Story {
       await this.shoot();
     }
     await mouse.up();
+    if (opts.turn) await kb.up('Shift');
+  }
+
+  /** Zoom the map smoothly over `ms` (the scroll wheel): negative is in. */
+  async zoom(at: { x: number; y: number }, total: number, ms = 1500) {
+    await this.page.mouse.move(at.x, at.y);
+    const n = Math.max(1, Math.round(ms / FRAME_MS));
+    for (let i = 0; i < n; i++) {
+      // Ease in and out: most of the zoom in the middle of the move.
+      const w = Math.sin((Math.PI * (i + 0.5)) / n) * (Math.PI / 2);
+      await this.page.mouse.wheel(0, (total / n) * w);
+      await this.shoot();
+    }
   }
 
   /** The closing card: the game's logo and name, and the invitation to play. */
