@@ -2,22 +2,32 @@ import { describe, expect, it } from 'vitest';
 import { produce } from 'immer';
 import {
   BUDGETS,
+  BUDGETS_LUXE,
   CITY_STYLES,
+  DESIGNER_FINANCE,
   DESIGN_STYLES,
+  EXTRAS_BY_BUDGET,
   EXTRAS_BY_HOME,
   FEE_MIN_COL,
   designPlan,
 } from '../src/designer.js';
+import { settlePersonalLoans } from '../src/credit.js';
 import { EXTRAS_PER_SLOT, finishSpec } from '../src/data/home-style.js';
 import { OPTION_GROUPS } from '../src/data/catalog.js';
 import { MARKET_IDS } from '../src/data/markets.js';
-import { furnitureItem } from '../src/data/lifestyle-shop.js';
+import { furnitureItem, topTierOf } from '../src/data/lifestyle-shop.js';
 import { col } from '../src/helpers.js';
 import { scale } from '../src/money.js';
-import { FEEDBACK_NOTE, GAMEPLAY_NOTE, SHOP_NOTE } from '../src/releases.js';
+import {
+  DESIGNER_LUXURY_NOTE,
+  FEEDBACK_NOTE,
+  GAMEPLAY_NOTE,
+  LIQUIDITY_NOTE,
+  SHOP_NOTE,
+} from '../src/releases.js';
 import { playerView } from '../src/views.js';
 import type { World } from '../src/types.js';
-import { addFounder, careerWorld, moneyByCurrency, run, T0, tryRun } from './helpers.js';
+import { addFounder, careerWorld, moneyByCurrency, run, settle, T0, tryRun } from './helpers.js';
 
 /**
  * The interior designer (player feedback: "an AI assistant in my house that
@@ -293,5 +303,307 @@ describe('designer: the job', () => {
       budget: 'comfort',
     });
     expect(r.ok).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------- Designer luxury
+
+/**
+ * Designer luxury (player feedback on No expense spared: "so a founder can
+ * never afford it? ... That isn't good enough", "this does not look
+ * luxurious enough", "how can we allow no expense spared for a new founder
+ * in Lagos? I need that option"): plans fitted to your cash, the full budget
+ * on instalments, a Designer tier, richer finishes and more decor.
+ */
+const fid = (market: string) => `u_${market}`.replace(/-/g, '_');
+function freshWorld(note: string = DESIGNER_LUXURY_NOTE) {
+  let w = careerWorld(42, [...MARKET_IDS]);
+  w = run(w, null, { type: 'system.announce', id: note, text: 'Notes.' }).world;
+  for (const market of MARKET_IDS) w = addFounder(w, fid(market), market);
+  return w;
+}
+const cashOf = (w: World, id: string) => w.accounts[w.players[id]!.accounts.local]!.balance;
+const who = (w: World, id: string) => w.players[id]!;
+const proposeAs = (
+  w: World,
+  id: string,
+  budget: (typeof BUDGET_IDS)[number],
+  instalments = false,
+) =>
+  run(w, id, {
+    type: 'home.designer.propose',
+    style: 'local',
+    budget,
+    rooms: ROOMS,
+    ...(instalments ? { instalments: true } : {}),
+  });
+const designerViewOf = (w: World, id: string) =>
+  (
+    playerView(w, id, { now: T0, monthMs: 86_400_000 })!.me as never as {
+      designer: {
+        money: { cash: number; instalments: { months: number } } | null;
+        budgets: { id: string; max: number; monthly?: number }[];
+      };
+    }
+  ).designer;
+
+describe('designer luxury: what you can pay for', () => {
+  const w = freshWorld();
+
+  it('every market × budget, a brand-new founder: never more than their cash or the budget, and they can accept it', () => {
+    for (const market of MARKET_IDS) {
+      const id = fid(market);
+      const m = w.markets[market]!;
+      const have = cashOf(w, id);
+      for (const budget of BUDGET_IDS) {
+        const tag = `${market}/${budget}`;
+        const p = designPlan(w, who(w, id), { style: 'local', budget, seed: 0, rooms: ROOMS });
+        const cap = scale(col(m), BUDGETS_LUXE[budget].capCol);
+        expect(p.total, tag).toBeLessThanOrEqual(Math.min(cap, have));
+        expect(p.lines.length, tag).toBeGreaterThan(0);
+        if (cap > have) expect(p.fittedTo, tag).toBe(have);
+        const r = proposeAs(w, id, budget);
+        const a = run(r.world, id, { type: 'home.designer.accept' }, T0 + 60_000);
+        expect(have - cashOf(a.world, id), tag).toBe(who(r.world, id).designerJob!.total);
+        expect(cashOf(a.world, id), tag).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it('No expense spared for a new founder: fitted to their cash, the Designer tier where it counts', () => {
+    for (const market of MARKET_IDS) {
+      const p = designPlan(w, who(w, fid(market)), {
+        style: 'local',
+        budget: 'luxury',
+        seed: 0,
+        rooms: ROOMS,
+      });
+      const tiers = p.lines
+        .filter((l) => l.action !== 'extra')
+        .map((l) => furnitureItem(l.itemId)!.tier);
+      expect(tiers.filter((t) => t === 4).length, market).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('too little cash for anything: refused with a clear reason', () => {
+    const poor = produce(w, (d) => {
+      d.accounts[d.players.u_lagos!.accounts.local]!.balance = 100;
+    });
+    const r = tryRun(poor, 'u_lagos', {
+      type: 'home.designer.propose',
+      style: 'local',
+      budget: 'luxury',
+      rooms: ROOMS,
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error.code).toBe('home.funds');
+      expect(r.error.message).toMatch(/not enough/);
+    }
+  });
+
+  it('the view shows the cash a plan is fitted to and the instalment terms (not before the note)', () => {
+    const v = designerViewOf(w, 'u_lagos');
+    expect(v.money!.cash).toBe(cashOf(w, 'u_lagos'));
+    expect(v.money!.instalments.months).toBe(DESIGNER_FINANCE.months);
+    const lux = v.budgets.find((b) => b.id === 'luxury')!;
+    expect(lux.max).toBeGreaterThan(v.money!.cash);
+    expect(lux.monthly).toBeGreaterThan(0);
+    const old = freshWorld(LIQUIDITY_NOTE);
+    const o = designerViewOf(old, 'u_lagos');
+    expect(o.money).toBeNull();
+    expect(o.budgets.find((b) => b.id === 'luxury')!.max).toBe(
+      scale(col(old.markets.lagos!), BUDGETS.luxury.capCol),
+    );
+  });
+});
+
+describe('designer luxury: the full budget on instalments', () => {
+  const w = freshWorld();
+
+  it('every market, Lagos included: a new founder accepts the full No expense spared plan on instalments', () => {
+    for (const market of MARKET_IDS) {
+      const id = fid(market);
+      const m = w.markets[market]!;
+      const have = cashOf(w, id);
+      const money0 = moneyByCurrency(w);
+      const r = proposeAs(w, id, 'luxury', true);
+      const job = who(r.world, id).designerJob!;
+      const fin = job.finance!;
+      expect(fin, market).toBeDefined();
+      // The full budget, not fitted to their cash.
+      expect(job.fittedTo, market).toBeUndefined();
+      expect(job.total, market).toBeGreaterThan(have);
+      expect(job.total, market).toBeLessThanOrEqual(scale(col(m), BUDGETS_LUXE.luxury.capCol));
+      expect(fin.deposit + fin.financed, market).toBe(job.total - job.fee);
+      expect(fin.deposit, market).toBeGreaterThanOrEqual(Math.floor((job.total - job.fee) * 0.2));
+      expect(fin.monthly * fin.months, market).toBeGreaterThan(fin.financed);
+      expect(fin.totalCost, market).toBe(fin.deposit + fin.monthly * fin.months);
+      const a = run(r.world, id, { type: 'home.designer.accept' }, T0 + 60_000);
+      // Only the deposit and fee leave their account today.
+      expect(have - cashOf(a.world, id), market).toBe(fin.deposit + job.fee);
+      expect(a.result.paidNow, market).toBe(fin.deposit + job.fee);
+      const loan = who(a.world, id).loans.find((l) => l.productId === 'designer')!;
+      expect(loan.outstanding, market).toBe(fin.financed);
+      expect(loan.monthlyPayment, market).toBe(fin.monthly);
+      expect(loan.monthsLeft, market).toBe(fin.months);
+      // Everything in the plan is theirs.
+      const items = new Map(who(a.world, id).home!.items.map((x) => [x.slot, x.itemId]));
+      for (const l of job.lines.filter((x) => x.action !== 'extra'))
+        expect(items.get(l.slot), `${market} ${l.slot}`).toBe(l.itemId);
+      expect(moneyByCurrency(a.world)).toEqual(money0);
+    }
+  });
+
+  it('the instalments are taken at month end; paying off early clears them', () => {
+    const id = 'u_lagos';
+    const r = proposeAs(w, id, 'luxury', true);
+    const a = run(r.world, id, { type: 'home.designer.accept' }, T0 + 60_000).world;
+    const loan0 = who(a, id).loans.find((l) => l.productId === 'designer')!;
+    const before = cashOf(a, id);
+    const s = produce(a, (d) => {
+      settlePersonalLoans(d, d.players[id]!, d.markets.lagos!.month);
+    });
+    const loan1 = who(s, id).loans.find((l) => l.productId === 'designer')!;
+    expect(before - cashOf(s, id)).toBe(loan0.monthlyPayment);
+    expect(loan1.outstanding).toBeLessThan(loan0.outstanding);
+    expect(loan1.monthsLeft).toBe(loan0.monthsLeft - 1);
+    expect(who(s, id).credit.onTimePayments).toBe(who(a, id).credit.onTimePayments + 1);
+    const rich = produce(s, (d) => {
+      d.accounts[d.players[id]!.accounts.local]!.balance += loan1.outstanding;
+    });
+    const off = run(rich, id, {
+      type: 'player.repay',
+      loanId: loan1.id,
+      amount: loan1.outstanding,
+    }).world;
+    expect(who(off, id).loans.some((l) => l.productId === 'designer')).toBe(false);
+  });
+
+  it('the instalments are collected by the real month-end settlement', () => {
+    const id = 'u_lagos';
+    const r = proposeAs(w, id, 'luxury', true);
+    const a = run(r.world, id, { type: 'home.designer.accept' }, T0 + 60_000).world;
+    const loan0 = who(a, id).loans.find((l) => l.productId === 'designer')!;
+    const s = settle(a, 'lagos', 1);
+    const loan1 = who(s, id).loans.find((l) => l.productId === 'designer');
+    expect(loan1).toBeDefined();
+    expect(loan1!.monthsLeft).toBeLessThan(loan0.monthsLeft);
+    expect(loan1!.outstanding).toBeLessThan(loan0.outstanding);
+  });
+
+  it('missed payments: two in a row is a default on the credit record', () => {
+    const id = 'u_lagos';
+    const r = proposeAs(w, id, 'luxury', true);
+    const a = run(r.world, id, { type: 'home.designer.accept' }, T0 + 60_000).world;
+    const broke = produce(a, (d) => {
+      d.accounts[d.players[id]!.accounts.local]!.balance = 0;
+      settlePersonalLoans(d, d.players[id]!, d.markets.lagos!.month);
+      settlePersonalLoans(d, d.players[id]!, d.markets.lagos!.month + 1);
+    });
+    expect(who(broke, id).credit.defaults).toBe(who(a, id).credit.defaults + 1);
+    expect(who(broke, id).loans.some((l) => l.productId === 'designer')).toBe(false);
+  });
+
+  it('before the note: no instalments, the old caps, catalogue and finishes', () => {
+    const old = freshWorld(LIQUIDITY_NOTE);
+    const r = tryRun(old, 'u_lagos', {
+      type: 'home.designer.propose',
+      style: 'local',
+      budget: 'luxury',
+      rooms: ROOMS,
+      instalments: true,
+    });
+    expect(r.ok).toBe(false);
+    const p = designPlan(old, who(old, 'u_lagos'), {
+      style: 'local',
+      budget: 'luxury',
+      seed: 0,
+      rooms: ROOMS,
+    });
+    // As before: over a new founder's cash, and nothing above tier 3.
+    expect(p.total).toBeGreaterThan(cashOf(old, 'u_lagos'));
+    expect(p.lines.every((l) => furnitureItem(l.itemId)!.tier <= 3)).toBe(true);
+    for (const f of Object.values(p.floors)) expect(finishSpec('floor', f)!.luxe).toBeFalsy();
+    expect(finishSpec('wall', p.wall!)!.luxe).toBeFalsy();
+  });
+});
+
+describe('designer luxury: the Designer tier, finishes and decor', () => {
+  const w = produce(freshWorld(), (d) => {
+    for (const market of MARKET_IDS)
+      d.accounts[d.players[fid(market)]!.accounts.local]!.balance += 50_000_000_00;
+  });
+
+  it('No expense spared with the money: every slot at its top tier, the city’s luxe look, more extras, within budget', () => {
+    for (const market of MARKET_IDS) {
+      const id = fid(market);
+      const m = w.markets[market]!;
+      const city = CITY_STYLES[market];
+      for (const seed of [0, 1, 2]) {
+        const tag = `${market}/${seed}`;
+        const p = designPlan(w, who(w, id), {
+          style: 'local',
+          budget: 'luxury',
+          seed,
+          rooms: ROOMS,
+        });
+        expect(p.total, tag).toBeLessThanOrEqual(scale(col(m), BUDGETS_LUXE.luxury.capCol));
+        const mains = p.lines.filter((l) => l.action !== 'extra');
+        for (const l of mains)
+          expect(furnitureItem(l.itemId)!.tier, `${tag} ${l.slot}`).toBe(topTierOf(l.slot));
+        expect(mains.some((l) => l.itemId.endsWith('-4'))).toBe(true);
+        for (const l of mains) if (l.finish) expect(city.luxe!.finishes, tag).toContain(l.finish);
+        expect(city.luxe!.walls, tag).toContain(p.wall);
+        const extras = p.lines.filter((l) => l.action === 'extra');
+        const home = who(w, id).lifestyleTier;
+        expect(extras.length, tag).toBeGreaterThan(EXTRAS_BY_HOME[home]!);
+        expect(extras.length, tag).toBeLessThanOrEqual(EXTRAS_BY_BUDGET.luxury![home]!);
+        for (const e of extras) expect(city.luxe!.extras, tag).toContain(e.slot);
+      }
+    }
+  });
+
+  it('a budget that outgrows the home says so (a bigger home would take more)', () => {
+    const at = (budget: (typeof BUDGET_IDS)[number]) =>
+      designPlan(w, who(w, 'u_lagos'), { style: 'local', budget, seed: 0, rooms: ROOMS });
+    expect(at('luxury').outgrown).toBe(true);
+    expect(at('comfort').outgrown).toBe(false);
+    const job = who(proposeAs(w, 'u_lagos', 'luxury').world, 'u_lagos').designerJob!;
+    expect(job.outgrown).toBe(true);
+  });
+
+  it('Premium: a Designer-tier centrepiece and the richer finishes', () => {
+    for (const market of MARKET_IDS) {
+      const p = designPlan(w, who(w, fid(market)), {
+        style: 'local',
+        budget: 'premium',
+        seed: 0,
+        rooms: ROOMS,
+      });
+      const first = CITY_STYLES[market].focus[0]!;
+      const line = p.lines.find((l) => l.slot === first && l.action !== 'extra');
+      if (topTierOf(first) === 4) expect(line?.itemId, market).toBe(`${first}-4`);
+      expect(CITY_STYLES[market].luxe!.walls, market).toContain(p.wall);
+    }
+  });
+
+  it('the luxe looks are real catalogue finishes, use the new ones, and each city’s is its own', () => {
+    const woods = OPTION_GROUPS.woodFinish.options.map((o) => o.id);
+    const key = (l: NonNullable<(typeof CITY_STYLES)['lagos']['luxe']>) =>
+      `${l.finishes.join()}|${l.floors.join()}|${l.walls.join()}`;
+    for (const s of [...Object.values(DESIGN_STYLES), ...Object.values(CITY_STYLES)]) {
+      const l = s.luxe!;
+      for (const f of l.finishes) expect(woods).toContain(f);
+      for (const f of [...l.floors, ...l.bedFloors]) expect(finishSpec('floor', f)).toBeDefined();
+      for (const f of l.walls) expect(finishSpec('wall', f)).toBeDefined();
+      const luxe = [
+        ...[...l.floors, ...l.bedFloors].map((f) => finishSpec('floor', f)!),
+        ...l.walls.map((f) => finishSpec('wall', f)!),
+      ].filter((f) => f.luxe);
+      expect(luxe.length, s.label).toBeGreaterThan(0);
+    }
+    const cities = MARKET_IDS.map((k) => CITY_STYLES[k].luxe!);
+    expect(new Set(cities.map(key)).size).toBe(cities.length);
   });
 });

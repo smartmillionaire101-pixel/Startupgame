@@ -3,7 +3,10 @@
  * game plays. Bump `id` for each new note; the engine sends each id once.
  *
  * Logging a note is also a switch (see the engine's releases.ts): this one
- * turns on market liquidity (AI market makers and investors quote a bid and
+ * turns on designer luxury (the interior designer fits every plan to your
+ * cash or draws up the full budget on instalments, a Designer tier of
+ * furniture, richer floors and walls, more decor, and a nudge to a bigger
+ * home) and, being later, market liquidity (AI market makers and investors quote a bid and
  * an ask around fair value, orders walk the book with the impact shown
  * first, big sales fill in tranches, prices mean-revert to fair value, index
  * money and buybacks support good companies) and, being later, founder exits
@@ -41,18 +44,19 @@
  * events, Founder Journey 5 (exits) and 4a (decision events and visible
  * rivals) for new worlds.
  */
-import { LIQUIDITY_NOTE } from '@runway/engine';
+import { DESIGNER_LUXURY_NOTE } from '@runway/engine';
 
 export const RELEASE_NOTE = {
-  id: LIQUIDITY_NOTE,
+  id: DESIGNER_LUXURY_NOTE,
   text:
-    'Update from your feedback. Sell your company: Company → Sell gets bids from big groups, ' +
-    'strategic buyers and private equity; counter or walk away, and strong companies get offers ' +
-    'out of the blue. Companies you acquire stay yours to run (pick them at the top of Company). ' +
-    'Money you put in is now a loan: Money → Finance shows “Repay me”. From Series A you can sell ' +
-    'up to 30% of your shares a year near your last round price, and valuations now weigh growth ' +
-    'and your last round, with the reasons shown. The stock market has buyers: every listed company ' +
-    'has a bid and an ask, and you see the price you get before you trade. At home, hire a designer ' +
-    'to furnish it for you, guests each get their own seat and go home when the visit ends, and ' +
-    'your look shows in the city too. Refresh to get it; your game is saved.',
+    'Update from your feedback. Sell your company from Company → Sell: bids from big groups, ' +
+    'strategic buyers and private equity, and strong companies get offers out of the blue. ' +
+    'Companies you acquire stay yours to run. Money you put in is now a loan (Money → Finance → ' +
+    '“Repay me”). From Series A you can sell up to 30% of your shares a year, and valuations weigh ' +
+    'growth and your last round. Every listed company has a bid and an ask. At home, the designer ' +
+    'now fits any budget to the cash you have, or does No expense spared in full on instalments: ' +
+    'a 20% deposit, the rest monthly (see it in the Bank app, pay off early any time). There is a ' +
+    'new Designer range (velvet, marble, chandeliers, gallery walls), herringbone floors, ' +
+    'panelling and jewel-tone walls, and more decor at the top budgets. Guests get their own seat. ' +
+    'Refresh to get it; your game is saved.',
 } as const;

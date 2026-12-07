@@ -19,7 +19,12 @@
  * court, a film, the arcade) aren't sold online.
  */
 import { ensure } from '../errors.js';
-import { FURNITURE_SLOTS, SHOP_KINDS_FOR_SLOT, type FurnitureSlot } from './lifestyle-shop.js';
+import {
+  FURNITURE_SLOTS,
+  SHOP_KINDS_FOR_SLOT,
+  isLuxeSlot,
+  type FurnitureSlot,
+} from './lifestyle-shop.js';
 import { MALL_ITEMS, type MallItem, type MallShopId } from './mall.js';
 
 export type CatalogCategory =
@@ -293,7 +298,7 @@ export interface CatalogVariantSpec {
   ref: string;
   /** Translatable (a furniture tier's own name; a length). */
   label?: string;
-  /** A quality tier, 1–3, when it has one. */
+  /** A quality tier, 1–3 (4, Designer, for the luxe slots), when it has one. */
   tier?: number;
 }
 
@@ -376,7 +381,11 @@ function buildEntries(): CatalogEntrySpec[] {
       id: `furn:${slot}`,
       source: 'furniture',
       category,
-      variants: [1, 2, 3].map((tier) => ({ ref: `${slot}-${tier}`, tier })),
+      // (The Designer tier, 4, is priced only in worlds that sell it: designer luxury.)
+      variants: (isLuxeSlot(slot) ? [1, 2, 3, 4] : [1, 2, 3]).map((tier) => ({
+        ref: `${slot}-${tier}`,
+        tier,
+      })),
       groups: [category === 'home' ? OPTION_GROUPS.woodFinish : OPTION_GROUPS.warranty],
       shops: MALL_ITEMS.filter((x) => x.furnitureId?.startsWith(`${slot}-`)).map((x) => x.shop),
     });
@@ -476,7 +485,7 @@ export function groupsFor(source: EntrySource, ref: string): OptionGroup[] {
   if (source === 'wall')
     return WALLS[ref as WallKind]?.finish ? [WALLS[ref as WallKind].finish] : [];
   if (source === 'furniture') {
-    const slot = ref.replace(/-[123]$/, '') as FurnitureSlot;
+    const slot = ref.replace(/-[1234]$/, '') as FurnitureSlot;
     return [slotCategory(slot) === 'home' ? OPTION_GROUPS.woodFinish : OPTION_GROUPS.warranty];
   }
   const x = MALL_ITEMS.find((i) => i.id === ref);

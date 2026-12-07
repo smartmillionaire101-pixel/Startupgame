@@ -158,6 +158,7 @@ import {
   bankersOn,
   exitsOn,
   feedbackOn,
+  designerLuxuryOn,
   gameplayOn,
   investorOn,
   jobsOn,
@@ -1865,6 +1866,8 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
     // The interior designer: new commands (the feedback round's buy mode underneath).
     case 'home.designer.propose':
       if (!feedbackOn(world)) return fail('command.unknown', 'Unknown command.');
+      if (cmd.instalments && !designerLuxuryOn(world))
+        return fail('command.unknown', 'Unknown command.');
       return proposeDesign(world, me, ctx.now, {
         style: cmd.style,
         budget: cmd.budget,
@@ -1872,6 +1875,7 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
         ...(cmd.rooms ? { rooms: cmd.rooms } : {}),
         ...(cmd.fitted ? { fitted: cmd.fitted } : {}),
         ...(cmd.reroll ? { reroll: true } : {}),
+        ...(cmd.instalments ? { instalments: true } : {}),
       });
     case 'home.designer.accept':
       if (!feedbackOn(world)) return fail('command.unknown', 'Unknown command.');

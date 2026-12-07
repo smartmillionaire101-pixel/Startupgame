@@ -6,13 +6,14 @@
  * are fun, a sofa and a dining table are for company, a kitchen and a
  * fridge feed you, a washer keeps you fresh, a bed and an air conditioner
  * rest you, plants and art calm you). A thing's boost is its tier in
- * points: a basic one +1, a good one +2, a luxury one +3. Comfort is the
+ * points: a basic one +1, a good one +2, a luxury one +3 (a designer one +4). Comfort is the
  * comfort score every thing already adds (shop.ts `comfortOf`). Applied by
  * homestyle.ts, switched on by FEEDBACK_NOTE.
  *
  * Finishes: floors per room, paint for the walls. The everyday ones are
  * free to anyone; the rest cost cost-of-living units once, then they're
- * yours to use in any room.
+ * yours to use in any room. The `luxe` ones (herringbone, dark marble, jewel
+ * paints, panelling, a marble wainscot) only with DESIGNER_LUXURY_NOTE.
  */
 import type { FurnitureSlot } from './lifestyle-shop.js';
 
@@ -155,6 +156,8 @@ export interface FinishSpec {
   priceCol: number;
   /** A wall paint's colour. */
   swatch?: string;
+  /** Designer luxury (DESIGNER_LUXURY_NOTE): sold only in worlds with the note. */
+  luxe?: boolean;
 }
 
 /** Floors (the ids are the 3D floor textures). */
@@ -169,6 +172,9 @@ export const FLOOR_FINISHES: readonly FinishSpec[] = [
   { id: 'checker', label: 'Checkerboard', priceCol: 0.3 },
   { id: 'stone', label: 'Natural stone', priceCol: 0.55 },
   { id: 'marble', label: 'Marble', priceCol: 0.8 },
+  // Designer luxury: richer floors.
+  { id: 'herringbone', label: 'Herringbone parquet', priceCol: 0.9, luxe: true },
+  { id: 'marble-dark', label: 'Black and gold marble', priceCol: 1.2, luxe: true },
 ];
 
 /** Wall paint (the walls and dividers' paints, and a few more). */
@@ -180,6 +186,12 @@ export const WALL_FINISHES: readonly FinishSpec[] = [
   { id: 'charcoal', label: 'Charcoal', priceCol: 0.21, swatch: '#3b3d40' },
   { id: 'blush', label: 'Blush pink', priceCol: 0.2, swatch: '#e3b9ae' },
   { id: 'timber', label: 'Timber-clad', priceCol: 1.13, swatch: '#b07a48' },
+  // Designer luxury: jewel paints, wood panelling and a marble wainscot.
+  { id: 'emerald', label: 'Emerald green', priceCol: 0.3, swatch: '#1b5e48', luxe: true },
+  { id: 'oxblood', label: 'Oxblood red', priceCol: 0.3, swatch: '#6e2230', luxe: true },
+  { id: 'sapphire', label: 'Sapphire blue', priceCol: 0.3, swatch: '#1f3a6e', luxe: true },
+  { id: 'panelled', label: 'Walnut panelling', priceCol: 1.6, swatch: '#5e3b22', luxe: true },
+  { id: 'wainscot', label: 'Marble wainscot', priceCol: 1.8, swatch: '#ece6dc', luxe: true },
 ];
 
 export type FinishSurface = 'floor' | 'wall';

@@ -30,6 +30,7 @@ import {
   edgeTexture,
   floorTexture,
   mat,
+  wallTexture,
   type FloorKind,
 } from './kit';
 import { buildModel } from './furniture';
@@ -161,7 +162,12 @@ function floorMesh(
     new THREE.PlaneGeometry(w, d),
     mat(tint ?? FLOOR_TINT[kind] ?? '#ffffff', {
       map: tex,
-      rough: kind === 'marble' || kind === 'cream' ? 0.3 : kind === 'bath' ? 0.35 : 0.75,
+      rough:
+        kind === 'marble' || kind === 'cream' || kind === 'marble-dark'
+          ? 0.3
+          : kind === 'bath'
+            ? 0.35
+            : 0.75,
       own: true,
     }),
   );
@@ -545,6 +551,8 @@ export function buildHouse(plan: HomePlan, o: HouseOpts): House {
   });
   // Buy mode's Design tab: the floors and paint you chose (a hotel room is the hotel's).
   const pal = hotel ? HOTEL_WALLS[hotel.tier] : wallPalette(block?.tier ?? null, o.finish?.wall);
+  // Designer luxury: panelling or a marble wainscot on the outer walls (a texture along each run).
+  const wallTex = hotel ? null : wallTexture(o.finish?.wall ?? '', pal.outer);
   // The painted walls (inner walls, the storeys below), apart, so they're known as walls.
   const pk = new Kit();
   if (drop) storeys(k, pk, pal.outer, W, H, drop, o.night);
@@ -571,7 +579,14 @@ export function buildHouse(plan: HomePlan, o: HouseOpts): House {
     const len = b - a;
     const geo = new THREE.BoxGeometry(along === 'x' ? len : THICK, 1, along === 'x' ? THICK : len);
     geo.translate(0, 0.5, 0);
-    const m = new THREE.Mesh(geo, mat(pal.outer, { rough: 0.85 }));
+    let wm = mat(pal.outer, { rough: 0.85 });
+    if (wallTex) {
+      const t = wallTex.clone();
+      t.needsUpdate = true;
+      t.repeat.set(Math.max(1, Math.round(len)), 1);
+      wm = mat('#ffffff', { map: t, rough: 0.55, own: true });
+    }
+    const m = new THREE.Mesh(geo, wm);
     m.castShadow = true;
     m.receiveShadow = true;
     const c = new THREE.Mesh(

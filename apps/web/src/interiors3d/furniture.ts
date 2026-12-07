@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { CAR_FOR_MODEL, carModel as carGlb } from '../three-kit/vehicles';
 import { refinish } from './dividers';
 import { chairGlb, furnitureGlb, hasGlb, swapLater } from './furnitureModels';
+import { LUXE_BUILDERS } from './luxeModels';
 import {
   Kit,
   RUG_Y,
@@ -22,7 +23,7 @@ import {
 export interface ModelOpts {
   w: number;
   d: number;
-  /** Quality tier 1–3 (basic, good, luxury). */
+  /** Quality tier 1–3 (basic, good, luxury); 4, Designer, for the luxe slots (./luxeModels.ts). */
   tier: number;
   /** An accent colour (a venue's brand, a car's paint). */
   tint?: string;
@@ -2044,11 +2045,14 @@ export function buildModel(id: string, o: ModelOpts): Model {
   const k = new Kit();
   const m: Model = { group: new THREE.Group(), parts: {}, lamps: [], screens: [], seats: [] };
   const carKind = id.startsWith('car:') ? id.slice(4) : null;
+  // Designer luxury: the Designer tier is its own build (no CC0 model stands in for it).
+  const luxe = !carKind && o.tier >= 4 ? LUXE_BUILDERS[id] : undefined;
   if (carKind) carModel(k, o.tint ?? carPaint(carKind), carKind, m);
-  else (BUILDERS[id] ?? fallback)(k, o, m);
-  const glb = carKind ? null : withGlb(k, id, o);
+  else (luxe ?? BUILDERS[id] ?? fallback)(k, o, m);
+  const glb = carKind || luxe ? null : withGlb(k, id, o);
   m.group = k.build();
-  if (!glb && !carKind) swapLater(m.group, id, o, refinish, rebuildGroup, usesChairs(k));
+  if (luxe) m.group.userData.luxe = true;
+  if (!glb && !carKind && !luxe) swapLater(m.group, id, o, refinish, rebuildGroup, usesChairs(k));
   if (carKind && carKind !== 'motorbike' && !m.group.children.some((c) => c.userData.cc0))
     swapLater(m.group, id, o, refinish, rebuildGroup, false, true);
   // A soft contact shadow under floor-standing things.

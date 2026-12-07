@@ -52,7 +52,7 @@ import { bumpEnergy, bumpStress } from './lifebars.js';
 import { formatMoney, scale } from './money.js';
 import { newId } from './ids.js';
 import { HOME_ACTS, NEED_KEYS, bumpNeed, type HomeActId, type NeedKey } from './needs.js';
-import { gameplayOn, lifeBarsOn } from './releases.js';
+import { designerLuxuryOn, gameplayOn, lifeBarsOn } from './releases.js';
 import { atHome, furnitureIn, storeAccount } from './shop.js';
 import type { Player, World } from './types.js';
 
@@ -65,11 +65,13 @@ export function boostsOf(itemId: string): Boosts {
   return Object.fromEntries(SLOT_BOOSTS[f.slot].map((k) => [k, f.tier]));
 }
 
-/** Every catalogue item's boosts (for the view). */
-export function allBoosts(): Record<string, Boosts> {
+/** Every catalogue item's boosts (for the view; the Designer tier with its note). */
+export function allBoosts(luxe = false): Record<string, Boosts> {
   const out: Record<string, Boosts> = {};
   for (const slot of FURNITURE_SLOTS)
-    for (const t of [1, 2, 3]) out[`${slot}-${t}`] = boostsOf(`${slot}-${t}`);
+    for (const t of [1, 2, 3, 4])
+      if (t < 4 || (luxe && furnitureItem(`${slot}-${t}`)))
+        out[`${slot}-${t}`] = boostsOf(`${slot}-${t}`);
   return out;
 }
 
@@ -154,7 +156,11 @@ export function homeFinish(
     return { price: 0, message: 'Back to how it was.' };
   }
   const spec = finishSpec(surface, finish);
-  ensure(spec, 'home.finish', 'That finish isn’t in the catalogue.');
+  ensure(
+    spec && (!spec.luxe || designerLuxuryOn(world)),
+    'home.finish',
+    'That finish isn’t in the catalogue.',
+  );
   const own = `${surface}:${spec.id}`;
   const owned = style.owned ?? [];
   const price = spec.priceCol > 0 && !owned.includes(own) ? scale(col(m), spec.priceCol) : 0;
@@ -257,6 +263,7 @@ export function sellExtra(world: World, me: Player, extraId: string) {
 export function homeStyleView(world: World, p: Player) {
   const m = getMarket(world, p.market);
   const owned = new Set(p.homeStyle?.owned ?? []);
+  const luxe = designerLuxuryOn(world);
   const row = (surface: FinishSurface) => (f: (typeof FLOOR_FINISHES)[number]) => ({
     id: f.id,
     label: f.label,
@@ -267,11 +274,11 @@ export function homeStyleView(world: World, p: Player) {
   });
   return {
     /** Catalogue item id → the needs it lifts (points). */
-    boosts: allBoosts(),
+    boosts: allBoosts(luxe),
     /** What you own lifts, per need (points). */
     owned: ownedBoosts(p),
-    floors: FLOOR_FINISHES.map(row('floor')),
-    walls: WALL_FINISHES.map(row('wall')),
+    floors: FLOOR_FINISHES.filter((f) => luxe || !f.luxe).map(row('floor')),
+    walls: WALL_FINISHES.filter((f) => luxe || !f.luxe).map(row('wall')),
     /** More of the things you have (each placed on its own), and what can be had more of. */
     extras: (p.homeExtras ?? []).map((x) => ({
       id: x.id,

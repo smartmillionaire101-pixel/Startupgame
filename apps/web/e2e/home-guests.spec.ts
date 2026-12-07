@@ -49,6 +49,7 @@ interface View {
     homeGuests: { guests: { personId: string }[] } | null;
     home: { items: unknown[] };
     designer: { job: { status: string; total: number; seed: number } | null } | null;
+    loans: { lender: string; monthlyPayment: number; monthsLeft: number }[];
   };
   accounts: { local: { balance: number } };
 }
@@ -205,4 +206,73 @@ test('hire the interior designer: a style and a budget, the plan and its price, 
   // Placed in the home: the sofa and the bed stand where they go.
   await expect(scene.locator('[data-furniture="sofa"][data-owned="1"]')).toHaveCount(1);
   await expect(scene.locator('[data-furniture="bed"][data-owned="1"]')).toHaveCount(1);
+});
+
+/**
+ * Designer luxury ("how can we allow no expense spared for a new founder in
+ * Lagos? I need that option"): the budget card shows what you have; paying
+ * now fits the plan to it; paying in instalments takes the whole budget for a
+ * deposit and the fee today, the rest monthly as a loan in the Bank app.
+ */
+test('a new founder in Lagos: No expense spared fitted to their cash, or in full on instalments', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await founder(page);
+  const scene = await goHome(page);
+  const before = await state(page);
+  const cash = before.accounts.local.balance;
+
+  await hudMore(scene);
+  await scene.getByRole('button', { name: 'Hire a designer' }).click();
+  const sheet = scene.getByRole('dialog', { name: 'Interior designer' });
+  await sheet.locator('[data-designer-style="local"]').click();
+  const card = sheet.locator('[data-designer-budget="luxury"]');
+  await card.click();
+  await expect(card.locator('[data-designer-cash]')).toHaveAttribute(
+    'data-designer-cash',
+    String(cash),
+  );
+  await expect(card.locator('[data-designer-fit]')).toBeVisible();
+
+  // Pay now: fitted to the cash, fee included.
+  await sheet.locator('[data-designer-propose]').click();
+  const preview = sheet.locator('[data-designer-step="preview"]');
+  await expect(preview).toBeVisible({ timeout: 10_000 });
+  await expect(preview.locator('[data-designer-fitted]')).toBeVisible();
+  const fitted = Number(
+    await preview.locator('[data-designer-total]').getAttribute('data-designer-total'),
+  );
+  expect(fitted).toBeGreaterThan(0);
+  expect(fitted).toBeLessThanOrEqual(cash);
+  await preview.locator('[data-designer-decline]').click();
+
+  // In instalments: the whole budget, more than the cash, a deposit and the fee today.
+  await hudMore(scene);
+  await scene.getByRole('button', { name: 'Hire a designer' }).click();
+  await sheet.locator('[data-designer-style="local"]').click();
+  await sheet.locator('[data-designer-budget="luxury"]').click();
+  await sheet.locator('[data-designer-pay="instalments"]').click();
+  await sheet.locator('[data-designer-propose]').click();
+  await expect(preview).toBeVisible({ timeout: 10_000 });
+  const total = Number(
+    await preview.locator('[data-designer-total]').getAttribute('data-designer-total'),
+  );
+  expect(total).toBeGreaterThan(cash);
+  const monthly = Number(
+    await preview.locator('[data-designer-monthly]').getAttribute('data-designer-monthly'),
+  );
+  expect(monthly).toBeGreaterThan(0);
+  await preview.locator('[data-designer-accept]').click();
+  await expect(sheet).toBeHidden({ timeout: 10_000 });
+  await expect
+    .poll(async () => (await state(page)).me.designer?.job?.status, { timeout: 10_000 })
+    .toBe('done');
+  const after = await state(page);
+  expect(after.accounts.local.balance).toBeGreaterThan(0);
+  expect(after.accounts.local.balance).toBeLessThan(cash);
+  const loan = after.me.loans.find((l) => l.lender.includes('designer instalments'))!;
+  expect(loan.monthlyPayment).toBe(monthly);
+  expect(loan.monthsLeft).toBe(24);
+  await expect(scene.locator('[data-furniture="sofa"][data-owned="1"]')).toHaveCount(1);
 });

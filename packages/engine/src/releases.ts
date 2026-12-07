@@ -201,6 +201,22 @@ export const FOUNDER_EXITS_NOTE = 'release-2026-12-03-founder-exits';
  */
 export const LIQUIDITY_NOTE = 'release-2026-12-03-market-liquidity';
 
+/**
+ * Designer luxury (player feedback on the interior designer's "No expense
+ * spared": "so a founder can never afford it? ... That isn't good enough",
+ * "this does not look luxurious enough"). The designer fits every plan to
+ * the cash you have (fee included), or draws up the full budget on
+ * instalments (a deposit now, the rest monthly as store credit through the
+ * personal-loan book); the catalogue gains a fourth furniture tier
+ * (Designer: velvet, marble, brass, chandeliers) with its own finishes;
+ * richer floors and walls (herringbone, veined marble, wood panelling, jewel
+ * paints); more decor at the top budgets; and a nudge to a bigger home when
+ * the budget outgrows yours. Worlds without this note play exactly as before
+ * (the designer plans to its old caps, tier 4 and the new finishes aren't
+ * sold).
+ */
+export const DESIGNER_LUXURY_NOTE = 'release-2026-12-07-designer-luxury';
+
 /** Every behaviour-switching note, oldest first. */
 export const RELEASES = [
   JOURNEY_EVENTS_NOTE,
@@ -220,6 +236,7 @@ export const RELEASES = [
   BRANCHES_NOTE,
   FOUNDER_EXITS_NOTE,
   LIQUIDITY_NOTE,
+  DESIGNER_LUXURY_NOTE,
 ] as const;
 
 /** Is `note` (or any later release note) in this world's log? */
@@ -245,3 +262,4 @@ export const dealNeedsOn = (w: World): boolean => releaseOn(w, DEAL_NEEDS_NOTE);
 export const branchesOn = (w: World): boolean => releaseOn(w, BRANCHES_NOTE);
 export const founderExitsOn = (w: World): boolean => releaseOn(w, FOUNDER_EXITS_NOTE);
 export const liquidityOn = (w: World): boolean => releaseOn(w, LIQUIDITY_NOTE);
+export const designerLuxuryOn = (w: World): boolean => releaseOn(w, DESIGNER_LUXURY_NOTE);

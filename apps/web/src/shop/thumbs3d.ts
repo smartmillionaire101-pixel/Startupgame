@@ -9,6 +9,7 @@ import { buildModel } from '../interiors3d/furniture';
 import { loadProps } from '../three-kit/props';
 import { loadCars } from '../three-kit/vehicles';
 import { buildDivider, refinish, upholstered, type DividerKind } from '../interiors3d/dividers';
+import { hasLuxe } from '../interiors3d/luxeModels';
 import { planFor } from '../home/layout';
 import { offscreenRenderer, snapshot } from '../three-kit/offscreen';
 
@@ -74,7 +75,9 @@ function model(s: ThumbSpec): THREE.Object3D {
   const spot = planFor(5).slots[s.id] ?? planFor(3).slots[s.id];
   const w = spot && !spot.wall ? spot.w : 1;
   const d = spot && !spot.wall ? spot.h : 1;
-  const fabric = !!s.swatch && upholstered(s.id);
+  // Designer luxury: the Designer tier takes the finish as its velvet and wood.
+  const luxe = (s.tier ?? 1) >= 4 && hasLuxe(s.id);
+  const fabric = !!s.swatch && (upholstered(s.id) || luxe);
   const m = buildModel(s.id, { w, d, tier: s.tier ?? 1, ...(fabric ? { tint: s.swatch! } : {}) });
   if (s.swatch && !fabric) refinish(m.group, s.swatch);
   return m.group;

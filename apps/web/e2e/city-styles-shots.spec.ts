@@ -5,10 +5,21 @@ import { expect, hudMore, letters, playAsGuest, test, type Page } from './fixtur
  * showing the city's own card, and the home it furnishes in that style at
  * "Comfortable", in 3D on a 390×844 phone at 2×.
  * CITY_STYLES_SHOTS=<dir> turns them on (they're skipped otherwise).
+ *
+ * Designer luxury: CITY_STYLES_FRESH=1 keeps the new founder's own cash (no
+ * Series A cash-out first: the designer fits the plan to what they have);
+ * CITY_STYLES_PAY=instalments picks paying in instalments (the full budget,
+ * a deposit and the fee today); CITY_STYLES_MARKETS=lagos,london limits the
+ * cities. Each city also gets a shot of the plan (the preview's sums).
  */
 const SHOTS = process.env.CITY_STYLES_SHOTS;
 /** essentials | comfort | premium | luxury (default comfort). */
 const BUDGET = process.env.CITY_STYLES_BUDGET ?? 'comfort';
+const FRESH = process.env.CITY_STYLES_FRESH === '1';
+const PAY = process.env.CITY_STYLES_PAY === 'instalments' ? 'instalments' : 'now';
+const ONLY = process.env.CITY_STYLES_MARKETS?.split(',').filter(Boolean);
+/** In the file names: what the shot shows beyond the budget. */
+const TAG = `${BUDGET}${FRESH ? '-fresh' : ''}${PAY === 'instalments' ? '-instalments' : ''}`;
 test.skip(!SHOTS, 'screenshots only (CITY_STYLES_SHOTS=<dir>)');
 test.use({
   viewport: { width: 390, height: 844 },
@@ -96,11 +107,11 @@ for (const market of [
   'dubai',
   'london',
   'san-francisco',
-])
+].filter((m) => !ONLY || ONLY.includes(m)))
   test(`the city's own style: ${market}`, async ({ page }) => {
     test.setTimeout(300_000);
     await founder(page, market);
-    if (BUDGET === 'premium' || BUDGET === 'luxury') await cashOut(page);
+    if (!FRESH && (BUDGET === 'premium' || BUDGET === 'luxury')) await cashOut(page);
     const scene = await home3d(page);
     await hudMore(scene);
     await scene.getByRole('button', { name: 'Hire a designer' }).click();
@@ -108,14 +119,25 @@ for (const market of [
     const card = sheet.locator('[data-designer-style="local"]');
     await card.click();
     await sheet.locator(`[data-designer-budget="${BUDGET}"]`).click();
-    await card.scrollIntoViewIfNeeded();
+    if (PAY === 'instalments') await sheet.locator('[data-designer-pay="instalments"]').click();
+    // The chosen budget card (what you have, and what the designer does with it).
+    await sheet.locator(`[data-designer-budget="${BUDGET}"]`).scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
-    await shot(page, `${market}-${BUDGET}-1-picker`);
+    await shot(page, `${market}-${TAG}-1-picker`);
+    if (FRESH) {
+      await sheet.locator('[data-designer-propose]').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await shot(page, `${market}-${TAG}-1b-paying`);
+    }
     await sheet.locator('[data-designer-propose]').click();
-    await expect(sheet.locator('[data-designer-step="preview"]')).toBeVisible({ timeout: 15_000 });
-    await sheet.locator('[data-designer-step="preview"] [data-designer-accept]').click();
+    const preview = sheet.locator('[data-designer-step="preview"]');
+    await expect(preview).toBeVisible({ timeout: 15_000 });
+    await preview.locator('[data-designer-accept]').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await shot(page, `${market}-${TAG}-1c-plan`);
+    await preview.locator('[data-designer-accept]').click();
     await expect(sheet).toBeHidden({ timeout: 15_000 });
     // The designer walks about; give the room time to settle.
     await page.waitForTimeout(6000);
-    await shot(page, `${market}-${BUDGET}-2-result-3d`);
+    await shot(page, `${market}-${TAG}-2-result-3d`);
   });

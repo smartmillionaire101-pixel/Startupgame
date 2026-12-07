@@ -103,7 +103,10 @@ export type FloorKind =
   | 'stone'
   // Wave 12: light honey oak and big cream tiles (the home's warm floors).
   | 'oak'
-  | 'cream';
+  | 'cream'
+  // Designer luxury: herringbone parquet and a black marble veined in gold.
+  | 'herringbone'
+  | 'marble-dark';
 
 /** One texture covers this many metres. */
 export const FLOOR_SCALE: Record<FloorKind, number> = {
@@ -122,6 +125,8 @@ export const FLOOR_SCALE: Record<FloorKind, number> = {
   stone: 3,
   oak: 2.4,
   cream: 2.4,
+  herringbone: 1.6,
+  'marble-dark': 3,
 };
 
 export function floorTexture(kind: FloorKind, tint?: string): THREE.Texture {
@@ -194,6 +199,64 @@ export function floorTexture(kind: FloorKind, tint?: string): THREE.Texture {
             g.lineWidth = 2;
             g.strokeRect(col * plankW, row * plankL + off, plankW, plankL);
           }
+        break;
+      }
+      case 'herringbone': {
+        // Short planks laid in a zigzag (columns slanting one way, then the other), honey to walnut.
+        const cw = s / 4;
+        const ph = s / 8;
+        const slope = ph;
+        for (let col = 0; col < 4; col++) {
+          const dir = col % 2 ? -1 : 1;
+          const x0 = col * cw;
+          for (let row = -2; row < 10; row++) {
+            const y = row * ph;
+            const v = (r() - 0.5) * 34;
+            g.fillStyle = `rgb(${150 + v},${98 + v * 0.7},${56 + v * 0.5})`;
+            g.beginPath();
+            g.moveTo(x0, y);
+            g.lineTo(x0 + cw, y + slope * dir);
+            g.lineTo(x0 + cw, y + ph + slope * dir);
+            g.lineTo(x0, y + ph);
+            g.closePath();
+            g.fill();
+            g.strokeStyle = 'rgba(40,20,8,0.5)';
+            g.lineWidth = 1.5;
+            g.stroke();
+            g.strokeStyle = 'rgba(60,30,10,0.12)';
+            g.lineWidth = 1;
+            g.beginPath();
+            g.moveTo(x0 + 4, y + ph * 0.45);
+            g.lineTo(x0 + cw - 4, y + ph * 0.55 + slope * dir);
+            g.stroke();
+          }
+        }
+        break;
+      }
+      case 'marble-dark': {
+        g.fillStyle = '#1d1c1f';
+        g.fillRect(0, 0, s, s);
+        for (let k = 0; k < 10; k++) {
+          const goldVein = k % 3 === 0;
+          g.strokeStyle = goldVein
+            ? `rgba(214,175,80,${0.35 + r() * 0.3})`
+            : `rgba(235,235,240,${0.08 + r() * 0.14})`;
+          g.lineWidth = goldVein ? 1 + r() * 1.5 : 0.6 + r() * 1.6;
+          g.beginPath();
+          let x = r() * s;
+          let y = 0;
+          g.moveTo(x, y);
+          while (y < s) {
+            x += (r() - 0.5) * 46;
+            y += 8 + r() * 26;
+            g.lineTo(x, y);
+          }
+          g.stroke();
+        }
+        g.strokeStyle = 'rgba(214,175,80,0.35)';
+        g.lineWidth = 2;
+        g.strokeRect(0, 0, s / 2, s / 2);
+        g.strokeRect(s / 2, s / 2, s / 2, s / 2);
         break;
       }
       case 'tile':
@@ -320,6 +383,82 @@ export function floorTexture(kind: FloorKind, tint?: string): THREE.Texture {
         break;
       }
     }
+  });
+}
+
+/**
+ * Designer luxury: a wall finish that's more than paint, as a texture one
+ * metre wide and a wall high (repeat it along the wall): walnut panelling
+ * with raised panels and a dado rail, or a veined marble wainscot under the
+ * painted wall with a brass rail. Null for a plain paint.
+ */
+export function wallTexture(kind: string, paint: string): THREE.Texture | null {
+  if (kind !== 'panelled' && kind !== 'wainscot') return null;
+  return canvasTex(`wall:${kind}:${paint}`, 256, (g, s) => {
+    const r = rnd(kind.length * 131);
+    if (kind === 'panelled') {
+      g.fillStyle = '#5e3b22';
+      g.fillRect(0, 0, s, s);
+      // Two raised panels a metre: a tall one above the dado, a short one below.
+      const panel = (y0: number, h: number) => {
+        g.fillStyle = '#6e4529';
+        g.fillRect(s * 0.12, y0, s * 0.76, h);
+        g.strokeStyle = 'rgba(25,12,4,0.6)';
+        g.lineWidth = 3;
+        g.strokeRect(s * 0.12, y0, s * 0.76, h);
+        g.strokeStyle = 'rgba(255,220,170,0.18)';
+        g.lineWidth = 2;
+        g.strokeRect(s * 0.16, y0 + 6, s * 0.68, h - 12);
+      };
+      panel(s * 0.08, s * 0.5);
+      panel(s * 0.7, s * 0.24);
+      // Grain.
+      g.strokeStyle = 'rgba(30,15,5,0.12)';
+      for (let k = 0; k < 30; k++) {
+        const x = r() * s;
+        g.beginPath();
+        g.moveTo(x, 0);
+        g.lineTo(x + (r() - 0.5) * 10, s);
+        g.stroke();
+      }
+      // The dado rail (in brass) and a cornice line.
+      g.fillStyle = '#c9a24a';
+      g.fillRect(0, s * 0.62, s, 5);
+      g.fillStyle = '#3e2414';
+      g.fillRect(0, 0, s, 6);
+      g.fillRect(0, s - 10, s, 10);
+      return;
+    }
+    // A marble wainscot: the paint above, veined marble below a brass rail.
+    g.fillStyle = paint;
+    g.fillRect(0, 0, s, s);
+    const top = s * 0.58;
+    g.fillStyle = '#eeeae4';
+    g.fillRect(0, top, s, s - top);
+    for (let k = 0; k < 9; k++) {
+      g.strokeStyle = `rgba(110,105,100,${0.12 + r() * 0.2})`;
+      g.lineWidth = 0.6 + r() * 1.8;
+      g.beginPath();
+      let x = r() * s;
+      let y = top;
+      g.moveTo(x, y);
+      while (y < s) {
+        x += (r() - 0.5) * 30;
+        y += 6 + r() * 14;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(0,0,0,0.15)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(s / 2, top);
+    g.lineTo(s / 2, s);
+    g.stroke();
+    g.fillStyle = '#c9a24a';
+    g.fillRect(0, top - 6, s, 6);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.fillRect(0, top - 6, s, 1.5);
   });
 }
 

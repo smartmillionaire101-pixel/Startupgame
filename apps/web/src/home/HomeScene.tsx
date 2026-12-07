@@ -382,16 +382,20 @@ export function HomeScene({
     const own = hostView?.tiers ?? ownedTiers(view);
     if (previewJob)
       for (const l of previewJob.lines)
-        if (l.action !== 'extra') own.set(l.slot, Math.max(1, Math.min(3, l.tier)));
+        if (l.action !== 'extra') own.set(l.slot, Math.max(1, Math.min(4, l.tier)));
     return withBuiltIns(basePlan, own);
   }, [view, hostView, hotelTier, basePlan, previewJob]);
   const ownedKey = [...tiers.keys()].sort().join(',');
   const owned = useMemo(() => new Set(ownedKey ? ownedKey.split(',') : []), [ownedKey]);
   // Player feedback: more than one of a thing (a second speaker), each placed on its own.
   const extraList = hotelTier || hostView ? null : view.me.homeStyle?.extras;
-  const extraKeyList = (extraList ?? [])
-    .map((x) => `${extraKey(x.slot, x.id)}:${x.tier}`)
-    .join(',');
+  const extraKeyList = [
+    ...(extraList ?? []).map((x) => `${extraKey(x.slot, x.id)}:${x.tier}`),
+    // The designer's plan, seen before you accept it: its extras too.
+    ...(previewJob?.lines ?? [])
+      .filter((l) => l.action === 'extra')
+      .map((l, i) => `${extraKey(l.slot, `plan${i}`)}:${l.tier}`),
+  ].join(',');
   const extraTiers = useMemo(
     () =>
       new Map(
@@ -1800,6 +1804,7 @@ export function HomeScene({
     budget: BudgetId;
     keep: boolean;
     reroll?: boolean;
+    instalments?: boolean;
   }) => {
     setDesignPreview(false);
     await send(
@@ -1811,19 +1816,22 @@ export function HomeScene({
         rooms: designerAsk.rooms,
         fitted: designerAsk.fitted,
         ...(o.reroll ? { reroll: true } : {}),
+        ...(o.instalments ? { instalments: true } : {}),
       },
       (r: { message?: string }) => (r?.message ? tx(r.message) : null),
     );
   };
   const acceptDesign = async () => {
-    const r = await send<{ message?: string; spent?: number }>(
+    const r = await send<{ message?: string; spent?: number; paidNow?: number }>(
       { type: 'home.designer.accept' },
       (x) => (x?.message ? tx(x.message) : null),
     );
     if (!r) return;
     setDesignPreview(false);
     setSheet(null);
-    if (r.spent) float([{ text: `−${money(r.spent, cur)}`, tone: 'money' }]);
+    // (On instalments, what left your account today: the deposit and the fee.)
+    const paid = r.paidNow ?? r.spent;
+    if (paid) float([{ text: `−${money(paid, cur)}`, tone: 'money' }]);
   };
   const declineDesign = async () => {
     const id = designJob?.designer.id;
@@ -2205,8 +2213,11 @@ export function HomeScene({
         ...(o.model ? { model: o.model } : {}),
         ...(o.ry !== undefined ? { ry: o.ry } : {}),
         ...(o.outdoor ? { outdoor: true } : {}),
-        // Shop note: the finish you bought it in.
-        ...(o.slot && o.id === o.slot && extras.finishes.get(o.slot)
+        // Shop note: the finish you bought it in (designer luxury: a Designer-tier extra
+        // takes its first one's, so the set matches).
+        ...(o.slot &&
+        (o.id === o.slot || (extraTiers.get(o.id) ?? 0) >= 4) &&
+        extras.finishes.get(o.slot)
           ? {
               finish:
                 OPTION_GROUPS.woodFinish.options.find((x) => x.id === extras.finishes.get(o.slot!))
@@ -2214,7 +2225,7 @@ export function HomeScene({
             }
           : {}),
       })),
-    [objects, tiers, extras.finishes],
+    [objects, tiers, extras.finishes, extraTiers],
   );
   const people3d = useCallback((): Home3DPerson[] => {
     const out: Home3DPerson[] = [];
@@ -2753,7 +2764,12 @@ export function HomeScene({
       {previewJob && !sheet && (
         <div className="home-preview-bar" role="status" data-designer-previewing="">
           <span>
-            {t('The designer’s plan: {amount}', { amount: money(previewJob.total, cur) })}
+            {previewJob.finance
+              ? t('The designer’s plan: {amount} today, then {monthly} a month', {
+                  amount: money(previewJob.finance.deposit + previewJob.fee, cur),
+                  monthly: money(previewJob.finance.monthly, cur),
+                })
+              : t('The designer’s plan: {amount}', { amount: money(previewJob.total, cur) })}
           </span>
           <Button
             size="sm"
@@ -3163,6 +3179,10 @@ export function HomeScene({
                 onPreview={() => {
                   setDesignPreview(true);
                   setSheet(null);
+                }}
+                onHomes={() => {
+                  setSheet(null);
+                  openPhone({ app: 'homes' });
                 }}
               />
             ) : sheet === 'edit' ? (

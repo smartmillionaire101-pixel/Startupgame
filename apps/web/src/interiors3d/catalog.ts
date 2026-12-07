@@ -62,7 +62,7 @@ const CAR_MODELS = ['motorbike', 'hatchback', 'ride-hail-sedan', 'city-suv', 'el
 export function modelFor(id: string): { model: string; tier: number } {
   if (id.startsWith('car:'))
     return { model: CAR_MODELS.includes(id.slice(4)) ? id : 'car:hatchback', tier: 1 };
-  const m = /^([a-z-]+?)-([123])$/.exec(id);
+  const m = /^([a-z-]+?)-([1234])$/.exec(id);
   const slot = m ? m[1]! : id;
   const tier = m ? Number(m[2]) : 1;
   const model = SLOT_MODEL[slot] ?? FIXTURE_MODEL[slot] ?? 'crate';

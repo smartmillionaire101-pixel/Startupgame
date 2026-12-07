@@ -1055,6 +1055,8 @@ export const commandSchema = z.discriminatedUnion('type', [
     /** What the home comes with (slot → tier), so the designer doesn't buy it again. */
     fitted: z.record(z.string().max(24), z.number().int().min(0).max(3)).optional(),
     reroll: z.boolean().optional(),
+    /** Designer luxury: the full budget on instalments (a deposit now, the rest monthly). */
+    instalments: z.boolean().optional(),
   }),
   z.object({ type: z.literal('home.designer.accept') }),
   z.object({ type: z.literal('home.designer.decline') }),

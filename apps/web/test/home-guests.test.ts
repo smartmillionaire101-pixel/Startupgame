@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CITY_STYLES, DESIGN_STYLES, EXTRAS_BY_HOME, FURNITURE_SLOTS } from '@runway/engine';
+import {
+  CITY_STYLES,
+  DESIGN_STYLES,
+  EXTRAS_BY_BUDGET,
+  EXTRAS_BY_HOME,
+  FURNITURE_SLOTS,
+} from '@runway/engine';
 import {
   blockedTiles,
   floorsFor,
@@ -149,4 +155,47 @@ describe('the designer’s fully furnished home still fits', () => {
         }
       }
     });
+});
+
+/**
+ * Designer luxury: at No expense spared (and Premium) the designer adds more
+ * of the style's richer decor, up to EXTRAS_BY_BUDGET for the home (at most
+ * 5 of one thing). Every one of them still finds a place, stands on nothing
+ * else and leaves every path clear.
+ */
+describe('the top budgets’ extra decor still fits', () => {
+  const sold = FURNITURE_SLOTS.filter((s) => !['laptop', 'wifi', 'power', 'gaming'].includes(s));
+  const styles = { ...DESIGN_STYLES, ...CITY_STYLES };
+  for (const budget of ['premium', 'luxury'] as const)
+    for (const tier of [1, 2, 3, 4, 5])
+      it(`${budget}, tier ${tier}: up to ${EXTRAS_BY_BUDGET[budget]![tier]} extras in every style’s rich look, placed and reachable`, () => {
+        const plan = floorsFor(tier, homeSpecOf(null, tier))[0]!;
+        const owned = new Set(sold.filter((s) => plan.slots[s]));
+        for (const [name, style] of Object.entries(styles)) {
+          const look = budget === 'luxury' ? style.luxe!.extras : style.extras;
+          const likes = look.filter((s) => MOVABLE.has(s) && (owned as Set<string>).has(s));
+          if (!likes.length) continue;
+          const n = Math.min(EXTRAS_BY_BUDGET[budget]![tier]!, likes.length * 5);
+          const extras = Array.from({ length: n }, (_, i) =>
+            extraKey(likes[i % likes.length]!, `x${i}`),
+          );
+          const out = withPlacements(plan, owned, {}, extras);
+          const all = new Set([...owned, ...extras]);
+          for (const k of extras) expect(out.slots[k], `${name} ${k}`).toBeDefined();
+          const g = gridOf(out, all);
+          for (const [k, s] of Object.entries(out.slots))
+            if (all.has(k) && !s.wall)
+              expect(findPath(g, out.door, s.interact), `${name} ${k} reachable`).not.toBeNull();
+          const seen = new Map<string, string>();
+          for (const [k, s] of Object.entries(out.slots)) {
+            if (!all.has(k) || s.wall || !s.blocked) continue;
+            for (let x = s.x; x < s.x + s.w; x++)
+              for (let y = s.y; y < s.y + s.h; y++) {
+                const t = key(x, y);
+                expect(seen.get(t), `${name}: ${k} on ${seen.get(t)} at ${t}`).toBeUndefined();
+                seen.set(t, k);
+              }
+          }
+        }
+      });
 });

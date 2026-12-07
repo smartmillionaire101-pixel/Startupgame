@@ -1132,6 +1132,25 @@ export interface DesignerJob {
   designer: { id: string; name: string };
   at: number;
   status: 'proposed' | 'done';
+  /**
+   * Designer luxury: on instalments (store credit, a personal loan): the
+   * deposit paid now with the fee, the rest monthly. Missing = paid in full.
+   */
+  finance?: DesignerFinance;
+  /** Designer luxury: the cash you had and the budget's own cap, when the plan was fitted to your cash. */
+  fittedTo?: number;
+  /** Designer luxury: the budget could do more than this home holds (a bigger home would take it). */
+  outgrown?: boolean;
+}
+
+export interface DesignerFinance {
+  deposit: number;
+  financed: number;
+  months: number;
+  rateBps: number;
+  monthly: number;
+  /** Deposit + fee + every monthly payment. */
+  totalCost: number;
 }
 
 export interface PlayerCar {

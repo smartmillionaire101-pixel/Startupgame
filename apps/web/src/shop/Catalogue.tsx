@@ -49,7 +49,7 @@ export const entryName = (e: CatEntry) => (e.slot ? slotLabel(e.slot) : tx(e.lab
 const variantName = (e: CatEntry, v: CatVariant) =>
   e.source === 'wall' ? t('{n} m', { n: v.ref }) : tx(v.label);
 
-const tierName = (n: number) => [t('Basic'), t('Good'), t('Luxury')][n - 1] ?? '';
+const tierName = (n: number) => [t('Basic'), t('Good'), t('Luxury'), t('Designer')][n - 1] ?? '';
 
 export interface CatalogueProps {
   /** Online: delivered home for a fee; store: bought here, free and at once. */
