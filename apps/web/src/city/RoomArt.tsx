@@ -433,7 +433,7 @@ function Whiteboard({
 // drawn in its tier's colour; an empty spot is drawn faintly, so you can see
 // what's missing. Slots the flat doesn't know yet go on the floor as boxes.
 
-const TIER_COLORS = ['#a8a29e', '#2563eb', '#7c3aed'];
+const TIER_COLORS = ['#a8a29e', '#2563eb', '#7c3aed', '#b8860b'];
 const FAINT = 0.14;
 
 /** Whether a piece is yours, and how good. `basic`: the flat's own (no item). */

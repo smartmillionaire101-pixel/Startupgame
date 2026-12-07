@@ -308,6 +308,12 @@ export const engineTexts: Record<string, string> = {
     'Ordre exécuté : {n} actions {company} {side}s à {price}.',
   'Order for {company} cancelled: {why}': 'Ordre sur {company} annulé : {why}',
   'Dividend from {company}: {amount}.': 'Dividende de {company} : {amount}.',
+  'Block sale: sold {n} {company} shares at about {price}. The block is done.':
+    'Vente en bloc : {n} actions {company} vendues à environ {price}. Le bloc est entièrement vendu.',
+  'Block sale: sold {n} {company} shares at about {price}; {left} still to sell next month.':
+    'Vente en bloc : {n} actions {company} vendues à environ {price} ; {left} restent à vendre le mois prochain.',
+  'No buyers at a sensible price right now.':
+    'Aucun acheteur à un prix raisonnable pour le moment.',
   // ---- Customers, suppliers, sales
   'First customer: a buyer from {segment} signed up. Keep them happy.':
     'Premier client : un acheteur du segment « {segment} » s’est inscrit. Gardez-le satisfait.',

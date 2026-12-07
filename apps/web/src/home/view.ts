@@ -86,6 +86,6 @@ export function ownedTiers(view: PlayerView): Map<string, number> {
   if (isObj(h) && Array.isArray(h.items))
     for (const i of h.items)
       if (isObj(i) && typeof i.slot === 'string')
-        out.set(i.slot, Math.max(1, Math.min(3, num(i.tier, 1))));
+        out.set(i.slot, Math.max(1, Math.min(4, num(i.tier, 1))));
   return out;
 }

@@ -38,6 +38,7 @@ import { clamp01, roundTo } from './math.js';
 import { formatMoney } from './money.js';
 import { fundInvestorType, lpsOf } from './programs.js';
 import { deriveRng } from './rng.js';
+import { founderExitsOn } from './releases.js';
 import type { Fund, Player, World } from './types.js';
 
 // ---------------------------------------------------------------- the record and the size
@@ -56,6 +57,11 @@ export interface FirstFundRecord {
   stars: number;
   /** A month of the city's cost of living (minor units). */
   monthCost: number;
+  /**
+   * Founder exits: without a markup, deals past the first five count for
+   * less toward the size (FIRST_FUND.unproven). Missing = every deal counts.
+   */
+  unprovenCap?: boolean;
 }
 
 export interface SuggestedSize {
@@ -107,6 +113,7 @@ export function firstFundRecord(world: World, p: Player): FirstFundRecord {
     lessonsTotal: LESSONS.length,
     stars: p.stars.value,
     monthCost: col(getMarket(world, p.market)),
+    ...(founderExitsOn(world) ? { unprovenCap: true } : {}),
   };
 }
 
@@ -124,8 +131,15 @@ export const niceAmount = (v: number): number => {
  */
 export function suggestFundSize(r: FirstFundRecord): SuggestedSize {
   const F = FIRST_FUND;
-  const deals = Math.min(Math.max(0, r.deals), F.dealsCap);
   const markups = Math.min(Math.max(0, r.markups), F.markupsCap);
+  // Founder exits: LPs size a manager with no markup yet on their first few
+  // deals; each deal after that counts for a fraction until one marks up.
+  const counted =
+    r.unprovenCap && markups === 0
+      ? Math.min(r.deals, F.unproven.fullDeals) +
+        F.unproven.weight * Math.max(0, r.deals - F.unproven.fullDeals)
+      : r.deals;
+  const deals = Math.min(Math.max(0, counted), F.dealsCap);
   const dpi = Math.min(Math.max(0, r.dpi), F.dpiCap);
   const knowledge = r.lessonsTotal > 0 ? clamp01(r.lessons / r.lessonsTotal) : 0;
   const rep = clamp01((r.stars - 2) / 3);

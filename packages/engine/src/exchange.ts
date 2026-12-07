@@ -24,12 +24,13 @@ import { INVESTOR } from './data/investor.js';
 import type { MarketId } from './data/markets.js';
 import { ensure, GameRuleError } from './errors.js';
 import { ensureEstablished } from './established.js';
-import { EXITS, isListed, recordRealised, seedPublicMarket } from './exits.js';
+import { EXITS, isListed, recordRealised, seedPublicMarket, sellShares } from './exits.js';
 import { achieve, getCompany, getMarket, holderAccount, isEstablished, notify } from './helpers.js';
 import { newId } from './ids.js';
 import { account, costIn, pay, payExact, transfer, withTx } from './ledger.js';
 import { formatMoney } from './money.js';
-import { investorOn } from './releases.js';
+import { investorOn, liquidityOn } from './releases.js';
+import { LIQUIDITY, bookOf, capacityOf, liquidityQuote, settleLiquidity } from './liquidity.js';
 import { buyLimitShares, homeFirst, homeMarketOf } from './stocks.js';
 import type {
   Company,
@@ -59,7 +60,7 @@ export const listedIn = (world: World, marketId: string): Company[] =>
 const mcap = (c: Company, price = c.ipo?.price ?? 0) => price * fullyDiluted(c.capTable);
 
 /** The exchange of a market, created (level 100) on first use. */
-function exchangeOf(world: World, m: MarketState): ExchangeState {
+export function exchangeOf(world: World, m: MarketState): ExchangeState {
   if (m.exchange) return m.exchange;
   const listed = listedIn(world, m.id);
   const total = listed.reduce((a, c) => a + mcap(c), 0);
@@ -162,11 +163,14 @@ export function afterBuy(
   const ex = exchangeOf(world, m);
   const key = `${me.id}:${c.id}`;
   ex.bought.by[key] = (ex.bought.by[key] ?? 0) + shares;
-  const ipo = c.ipo!;
-  const fd = fullyDiluted(c.capTable);
-  const price = ipo.price!;
-  ipo.price = Math.min(price * (1 + (INVESTOR.exchange.impact * shares) / fd), price * 1.1);
-  c.capTable.lastPrice = ipo.price;
+  // Market liquidity: the book already moved the price (liquidity.ts applyFill).
+  if (!liquidityOn(world)) {
+    const ipo = c.ipo!;
+    const fd = fullyDiluted(c.capTable);
+    const price = ipo.price!;
+    ipo.price = Math.min(price * (1 + (INVESTOR.exchange.impact * shares) / fd), price * 1.1);
+    c.capTable.lastPrice = ipo.price;
+  }
   if (!personal) return;
   const b = (ex.bench[me.id] ??= { units: 0, since: m.month });
   b.units += cost / Math.max(0.0001, ex.level);
@@ -393,7 +397,7 @@ type Trade = (
 /** Fill open orders whose price crossed (after this month's prices). */
 function fillOrders(world: World, m: MarketState, buy: Trade, sell: Trade) {
   for (const o of Object.values(world.orders ?? {})) {
-    if (o.market !== m.id || o.status !== 'open') continue;
+    if (o.market !== m.id || o.status !== 'open' || o.block) continue;
     const me = world.players[o.playerId];
     const c = world.companies[o.companyId];
     if (!me || !c || !isListed(c)) {
@@ -410,12 +414,14 @@ function fillOrders(world: World, m: MarketState, buy: Trade, sell: Trade) {
     if (!crosses) continue;
     try {
       const r = o.side === 'buy' ? buy(world, me, c.id, o.amount) : sell(world, me, c.id, o.amount);
+      // Market liquidity: the average the book filled at (a sale's rest becomes a block order).
+      const at = r.price ?? (r.gross && r.shares ? r.gross / r.shares : price);
       o.status = 'filled';
-      o.fill = { month: m.month, price, shares: r.shares };
+      o.fill = { month: m.month, price: at, shares: r.shares };
       notify(world, me.id, {
         month: m.month,
         kind: 'deal',
-        text: `Order filled: ${o.side === 'buy' ? 'bought' : 'sold'} ${r.shares} ${c.name} shares at ${formatMoney(Math.round(price), m.data.currency)}.`,
+        text: `Order filled: ${o.side === 'buy' ? 'bought' : 'sold'} ${r.shares} ${c.name} shares at ${formatMoney(Math.round(at), m.data.currency)}.`,
       });
     } catch (e) {
       if (!(e instanceof GameRuleError)) throw e;
@@ -426,6 +432,97 @@ function fillOrders(world: World, m: MarketState, buy: Trade, sell: Trade) {
         kind: 'deal',
         text: `Order for ${c.name} cancelled: ${e.message}`,
       });
+    }
+  }
+}
+
+// ---------------------------------------------------------------- block sales (market liquidity)
+
+/**
+ * The rest of a sale the market couldn't take at once: a block order, sold
+ * in tranches at the next month ends while the bid stays above a floor (a
+ * quarter under today's price). One open block per holder and company.
+ */
+export function queueBlock(world: World, me: Player, c: Company, shares: number, fundId?: Id) {
+  const m = getMarket(world, c.market);
+  const open = Object.values(world.orders ?? {}).find(
+    (o) =>
+      o.status === 'open' &&
+      o.block &&
+      o.playerId === me.id &&
+      o.companyId === c.id &&
+      o.block.fundId === fundId,
+  );
+  if (open?.block) {
+    open.block.shares += shares;
+    open.expiresMonth = m.month + LIQUIDITY.blockMonths;
+    return { orderId: open.id, shares: open.block.shares - open.block.sold };
+  }
+  const order: ShareOrder = {
+    id: newId(world, 'ord'),
+    playerId: me.id,
+    companyId: c.id,
+    market: c.market,
+    side: 'sell',
+    amount: 0,
+    limit: (c.ipo?.price ?? 0) * 0.75,
+    month: m.month,
+    expiresMonth: m.month + LIQUIDITY.blockMonths,
+    status: 'open',
+    block: { shares, sold: 0, gross: 0, ...(fundId ? { fundId } : {}) },
+  };
+  (world.orders ??= {})[order.id] = order;
+  return { orderId: order.id, shares };
+}
+
+/** Month end: each block order sells the tranche the market takes now. */
+function workBlocks(world: World, m: MarketState) {
+  if (!liquidityOn(world)) return;
+  for (const o of Object.values(world.orders ?? {})) {
+    if (o.market !== m.id || o.status !== 'open' || !o.block) continue;
+    const me = world.players[o.playerId];
+    const c = world.companies[o.companyId];
+    const b = o.block;
+    const holder = b.fundId ?? o.playerId;
+    const held = c?.capTable.holdings[holder]?.shares ?? 0;
+    if (!me || !c || !isListed(c) || held <= 0) {
+      o.status = 'cancelled';
+      o.reason = !c || !isListed(c) ? 'The company left the market.' : 'You hold no more shares.';
+      continue;
+    }
+    if (m.month > o.expiresMonth) {
+      o.status = 'expired';
+      continue;
+    }
+    const book = bookOf(world, c);
+    if (book.bid < o.limit) continue;
+    const n = Math.min(b.shares - b.sold, held, capacityOf(book, 'sell'));
+    if (n <= 0) continue;
+    try {
+      const r = sellShares(world, me, c.id, 10_000, undefined, b.fundId, n);
+      b.sold += r.shares;
+      b.gross += r.gross;
+      const done = b.sold >= b.shares || r.shares >= held;
+      if (done) {
+        o.status = 'filled';
+        o.fill = { month: m.month, price: b.gross / Math.max(1, b.sold), shares: b.sold };
+      }
+      const at = formatMoney(Math.round(r.gross / r.shares), m.data.currency);
+      const sold = r.shares.toLocaleString('en');
+      const left = (b.shares - b.sold).toLocaleString('en');
+      notify(world, me.id, {
+        month: m.month,
+        kind: 'deal',
+        text: done
+          ? `Block sale: sold ${sold} ${c.name} shares at about ${at}. The block is done.`
+          : `Block sale: sold ${sold} ${c.name} shares at about ${at}; ${left} still to sell next month.`,
+      });
+    } catch (e) {
+      if (!(e instanceof GameRuleError)) throw e;
+      // A blackout or lock-up waits; anything else ends the block.
+      if (e.code === 'shares.blackout' || e.code === 'shares.locked') continue;
+      o.status = 'cancelled';
+      o.reason = e.message;
     }
   }
 }
@@ -527,6 +624,9 @@ export function settleExchange(
     held.shares -= fee;
     c.capTable.holdings[`pub:${c.id}`]!.shares += fee;
   }
+  // Market liquidity: the makers lay off inventory, buybacks, then block sales' next tranche.
+  settleLiquidity(world, m, listed, month);
+  workBlocks(world, m);
   fillOrders(world, m, trades.buy, trades.sell);
   // Beat the city index over 12 months (§10.2).
   for (const [pid, b] of Object.entries(ex.bench)) {
@@ -611,6 +711,10 @@ export function listingTrade(world: World, p: Player, c: Company, crossover: Fun
     maxBuyShares: buyLimitShares(world, p, c),
     blackout: blackoutReason(world, p, c, now),
     insider: isInsider(world, p, c),
+    /** Market liquidity: bid, ask and how liquid (null before the note; the book is in the analysis). */
+    liquidity: liquidityQuote(world, c),
+    /** Your open block sale here (the rest of a big sale, sold at month ends); absent if none. */
+    ...blockOf(world, p, c),
     /** Your crossover funds' holdings here (Phase 6). */
     fundShares: crossover.map((f) => ({
       fundId: f.id,
@@ -618,6 +722,22 @@ export function listingTrade(world: World, p: Player, c: Company, crossover: Fun
       shares: c.capTable.holdings[f.id]?.shares ?? 0,
     })),
   };
+}
+
+function blockOf(world: World, p: Player, c: Company) {
+  const o = Object.values(world.orders ?? {}).find(
+    (x) => x.status === 'open' && x.block && x.playerId === p.id && x.companyId === c.id,
+  );
+  return o?.block
+    ? {
+        block: {
+          orderId: o.id,
+          left: o.block.shares - o.block.sold,
+          sold: o.block.sold,
+          floor: o.limit,
+        } as { orderId: string; left: number; sold: number; floor: number } | undefined,
+      }
+    : {};
 }
 
 /**

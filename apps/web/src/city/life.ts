@@ -111,7 +111,7 @@ export function homeOf(view: View): HomeView | null {
         slot: i.slot as string,
         itemId: str(i.itemId, i.slot as string),
         label: str(i.label, i.slot as string),
-        tier: Math.max(1, Math.min(3, num(i.tier, 1))),
+        tier: Math.max(1, Math.min(4, num(i.tier, 1))),
       })),
     comfort: num(h.comfort),
   };
@@ -157,7 +157,7 @@ export function shopOf(view: View): { furniture: ShopFurniture[]; cars: ShopCar[
         id: str(f.itemId, str(f.id)),
         slot: str(f.slot, 'other'),
         label: str(f.label, str(f.itemId, str(f.id))),
-        tier: Math.max(1, Math.min(3, num(f.tier, 1))),
+        tier: Math.max(1, Math.min(4, num(f.tier, 1))),
         price: num(f.price),
         comfort: num(f.comfort),
       }))

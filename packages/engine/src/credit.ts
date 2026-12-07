@@ -19,7 +19,7 @@ import { newId } from './ids.js';
 import { account, transfer, transferUpTo, valueIn } from './ledger.js';
 import { clamp } from './math.js';
 import { formatMoney } from './money.js';
-import { investorOn } from './releases.js';
+import { founderExitsOn, investorOn } from './releases.js';
 import { applyStarEvent } from './stars.js';
 import type { DealCard, Id, PersonalLoanTerms, Player, World } from './types.js';
 
@@ -413,6 +413,13 @@ export function injectCapital(
   );
   ensure(amount > 0, 'inject.amount', 'Enter an amount.');
   transfer(world, p.accounts.local, c.account, amount, 'Founder capital', month, 'capital');
+  // Founder exits: money put in without shares is a founder loan the company owes back.
+  if (founderExitsOn(world)) {
+    const loans = (c.founderLoans ??= {});
+    loans[p.id] = (loans[p.id] ?? 0) + amount;
+    return true;
+  }
+  return false;
 }
 
 /**

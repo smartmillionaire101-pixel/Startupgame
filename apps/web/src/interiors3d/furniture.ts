@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { CAR_FOR_MODEL, carModel as carGlb } from '../three-kit/vehicles';
 import { refinish } from './dividers';
 import { chairGlb, furnitureGlb, hasGlb, swapLater } from './furnitureModels';
+import { LUXE_BUILDERS } from './luxeModels';
 import {
   Kit,
   RUG_Y,
@@ -22,11 +23,16 @@ import {
 export interface ModelOpts {
   w: number;
   d: number;
-  /** Quality tier 1–3 (basic, good, luxury). */
+  /** Quality tier 1–3 (basic, good, luxury); 4, Designer, for the luxe slots (./luxeModels.ts). */
   tier: number;
   /** An accent colour (a venue's brand, a car's paint). */
   tint?: string;
   seed?: number;
+  /**
+   * On a low inner wall (drawn cut away): a Designer gallery stands (an easel,
+   * frames leaning on a sideboard) rather than floating over it.
+   */
+  standing?: boolean;
 }
 
 interface Lamp {
@@ -1829,19 +1835,43 @@ const coats: Builder = (k, o) => {
     }
     return;
   }
-  // an oak hall tree: a back panel with hooks, a bench, a shelf on top
+  // An oak hall tree: a framed back with a mirror and brass hooks, a cushioned
+  // bench over two cubbies with baskets, a shelf on top with a hat. (Only the
+  // oak takes a bought finish: the mirror, cushion, baskets and coats keep
+  // their own colours, so it never reads as one painted block.)
   const w = Math.min(o.w - 0.15, 0.85);
   const bz = -o.d / 2 + 0.06;
-  k.box(w, 1.9, 0.04, WOOD, 0, 0, bz, { round: 0.01 });
-  k.box(w, 0.04, 0.3, WOOD, 0, 1.88, bz + 0.13);
-  k.box(w, 0.45, 0.38, WOOD, 0, 0, bz + 0.19, { round: 0.02 });
-  k.box(w - 0.08, 0.05, 0.34, '#c8b28a', 0, 0.45, bz + 0.19, { round: 0.02 });
-  for (let i = 0; i < 3; i++) {
-    const x = (i - 1) * (w / 3);
-    k.box(0.03, 0.03, 0.09, '#c9a86a', x, 1.55, bz + 0.06, metal);
+  // The frame: two stiles, rails, a panel below the mirror.
+  for (const sx of [-1, 1]) k.box(0.06, 1.95, 0.06, WOOD, (sx * (w - 0.06)) / 2, 0, bz);
+  k.box(w, 0.07, 0.06, WOOD, 0, 1.86, bz);
+  k.box(w - 0.1, 0.5, 0.025, tone(WOOD, -0.12), 0, 0.5, bz - 0.01);
+  k.box(w - 0.1, 0.05, 0.05, WOOD, 0, 0.98, bz);
+  // The mirror, bevelled.
+  k.box(w - 0.14, 0.62, 0.012, '#dfe9ee', 0, 1.12, bz + 0.012, { metal: 0.5, rough: 0.05 });
+  k.box(w - 0.1, 0.04, 0.03, WOOD, 0, 1.08, bz + 0.01);
+  k.box(w - 0.1, 0.04, 0.03, WOOD, 0, 1.76, bz + 0.01);
+  // A crown and the shelf, a hat on it.
+  k.box(w + 0.06, 0.05, 0.32, WOOD, 0, 1.93, bz + 0.12, { round: 0.01 });
+  k.cyl(0.13, 0.13, 0.015, '#2f3640', 0.12, 1.98, bz + 0.14, { seg: 14 });
+  k.cyl(0.08, 0.075, 0.09, '#2f3640', 0.12, 1.99, bz + 0.14, { seg: 14 });
+  // Brass hooks either side of the mirror, a coat or two on them.
+  const hooks = [-(w / 2 - 0.1), w / 2 - 0.1];
+  for (const x of hooks) {
+    k.cyl(0.012, 0.012, 0.1, '#ecd9a0', x, 1.48, bz + 0.07, { rx: Math.PI / 2, ...metal });
+    k.sphere(0.022, '#ecd9a0', x, 1.48, bz + 0.12, metal);
   }
-  coat(-w / 3, 1.56, bz + 0.12, '#1e3a5f', 0.75);
-  coat(w / 3, 1.56, bz + 0.12, '#a16207', 0.65);
+  coat(hooks[0]!, 1.5, bz + 0.13, '#1e3a5f', 0.75);
+  coat(hooks[1]!, 1.5, bz + 0.13, '#7f1d1d', 0.62);
+  // The bench: a cushion in slate linen, piped, over two cubbies with baskets.
+  k.box(w, 0.06, 0.4, WOOD, 0, 0.42, bz + 0.2, { round: 0.01 });
+  for (const sx of [-1, 0, 1]) k.box(0.04, 0.42, 0.38, WOOD, (sx * (w - 0.04)) / 2, 0, bz + 0.2);
+  k.box(w, 0.04, 0.38, WOOD, 0, 0, bz + 0.2);
+  k.box(w - 0.06, 0.08, 0.36, '#5b6b7a', 0, 0.48, bz + 0.2, { round: 0.03 });
+  k.box(w - 0.05, 0.012, 0.012, '#eef0f2', 0, 0.52, bz + 0.385);
+  for (const sx of [-1, 1]) {
+    k.box(w / 2 - 0.1, 0.28, 0.3, '#e8e0cc', (sx * w) / 4, 0.06, bz + 0.22, { round: 0.03 });
+    k.box(w / 2 - 0.1, 0.02, 0.3, tone('#e8e0cc', -0.18), (sx * w) / 4, 0.3, bz + 0.22);
+  }
 };
 
 const consoleTable: Builder = (k, o) => {
@@ -2044,11 +2074,14 @@ export function buildModel(id: string, o: ModelOpts): Model {
   const k = new Kit();
   const m: Model = { group: new THREE.Group(), parts: {}, lamps: [], screens: [], seats: [] };
   const carKind = id.startsWith('car:') ? id.slice(4) : null;
+  // Designer luxury: the Designer tier is its own build (no CC0 model stands in for it).
+  const luxe = !carKind && o.tier >= 4 ? LUXE_BUILDERS[id] : undefined;
   if (carKind) carModel(k, o.tint ?? carPaint(carKind), carKind, m);
-  else (BUILDERS[id] ?? fallback)(k, o, m);
-  const glb = carKind ? null : withGlb(k, id, o);
+  else (luxe ?? BUILDERS[id] ?? fallback)(k, o, m);
+  const glb = carKind || luxe ? null : withGlb(k, id, o);
   m.group = k.build();
-  if (!glb && !carKind) swapLater(m.group, id, o, refinish, rebuildGroup, usesChairs(k));
+  if (luxe) m.group.userData.luxe = true;
+  if (!glb && !carKind && !luxe) swapLater(m.group, id, o, refinish, rebuildGroup, usesChairs(k));
   if (carKind && carKind !== 'motorbike' && !m.group.children.some((c) => c.userData.cc0))
     swapLater(m.group, id, o, refinish, rebuildGroup, false, true);
   // A soft contact shadow under floor-standing things.

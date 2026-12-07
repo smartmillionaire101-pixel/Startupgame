@@ -40,6 +40,8 @@ export interface CatVariant {
   tier?: number;
   price: number;
   owned?: boolean;
+  /** Its own options, when not the entry's (the Designer tier's upholstery). */
+  groups?: OptionGroup[];
 }
 
 export interface CatEntry {
@@ -113,6 +115,7 @@ function make(
               ref: v.ref,
               label: variantLabel(e, v.ref),
               ...(v.tier ? { tier: v.tier } : {}),
+              ...(v.groups ? { groups: v.groups } : {}),
               price: p,
               ...(owned(e, v.ref) ? { owned: true } : {}),
             },
@@ -248,10 +251,23 @@ export const categoriesOf = (entries: CatEntry[]) =>
 
 /** A variant's price with these options (the engine's own sum). */
 export const priced = (e: CatEntry, v: CatVariant, chosen: ChosenOptions) =>
-  priceWithOptions(v.price, e.groups, chosen).price;
+  priceWithOptions(v.price, groupsOf(e, v), fitChosen(groupsOf(e, v), chosen)).price;
+
+/** A variant's options: its own (the Designer tier's upholstery), else the entry's. */
+export const groupsOf = (e: CatEntry, v?: CatVariant) => v?.groups ?? e.groups;
+
+/** The choices that variant has (one it doesn't come in falls back to its first). */
+export const fitChosen = (groups: readonly OptionGroup[], chosen: ChosenOptions): ChosenOptions =>
+  Object.fromEntries(
+    groups.map((g) => [
+      g.id,
+      g.options.some((o) => o.id === chosen[g.id]) ? chosen[g.id]! : g.options[0]!.id,
+    ]),
+  );
 
 /** The colour a finish or paint shows in a picture, if it has one. */
-export const finishSwatch = (e: CatEntry, chosen: ChosenOptions) => swatchOf(e.groups, chosen);
+export const finishSwatch = (e: CatEntry, chosen: ChosenOptions, v?: CatVariant) =>
+  swatchOf(groupsOf(e, v), fitChosen(groupsOf(e, v), chosen));
 
 /** The delivery fee and wait for an online order (the engine's terms). */
 export function deliveryQuote(shop: ShopView, e: CatEntry, price: number, speed: DeliverySpeed) {
@@ -289,7 +305,7 @@ export function buyCommand(
   chosen: ChosenOptions,
   o: { delivery?: DeliverySpeed; businessId?: string; colour?: string; inMall?: boolean },
 ): Record<string, unknown> & { type: string } {
-  const options = { options: chosen };
+  const options = { options: fitChosen(groupsOf(e, v), chosen) };
   const delivery = o.delivery ? { delivery: o.delivery } : {};
   if (e.source === 'wall')
     return {

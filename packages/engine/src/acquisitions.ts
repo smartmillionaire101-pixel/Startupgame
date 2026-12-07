@@ -33,6 +33,7 @@ import { hasVisited } from './travel.js';
 import { valueCompany } from './valuation.js';
 import { newCapTable } from './captable.js';
 import { chargeAdvisory } from './banks.js';
+import { founderExitsOn } from './releases.js';
 import type { AcquisitionTerms, Company, DealCard, Id, World } from './types.js';
 
 /** Fair-value band around the model valuation (§12 "Fair-value checks"). */
@@ -148,8 +149,11 @@ export function executePlayerAcquisition(world: World, d: DealCard, t: Acquisiti
   const sellers = [...target.founderIds];
   settleExit(world, target, t.price, buyer.name, 'acquired');
 
-  if (target.market === buyer.market) mergeInto(world, buyer, target);
-  else keepAsSubsidiary(world, buyer, target);
+  // Founder exits: a company you buy stays a subsidiary you can see and run
+  // (Company → your companies); merge it in when you choose (`company.merge`).
+  // Before the note a same-market target was merged at once.
+  if (target.market === buyer.market && !founderExitsOn(world)) mergeInto(world, buyer, target);
+  else keepAsSubsidiary(world, buyer, target, sellers);
 
   for (const fid of buyer.founderIds) {
     const f = world.players[fid];
@@ -228,7 +232,17 @@ function mergeInto(world: World, buyer: Company, target: Company) {
 }
 
 /** Across markets the target keeps trading there, 100% owned by the buyer and run by its founders. */
-function keepAsSubsidiary(world: World, buyer: Company, target: Company) {
+function keepAsSubsidiary(world: World, buyer: Company, target: Company, sellers: Id[] = []) {
+  if (founderExitsOn(world)) {
+    // The sellers no longer run it, and the new owners draw no second salary.
+    for (const fid of sellers) {
+      const f = world.players[fid];
+      if (f && !buyer.founderIds.includes(fid))
+        f.companyIds = f.companyIds.filter((id) => id !== target.id);
+    }
+    target.founderSalary = 0;
+    target.forSale = false;
+  }
   target.status = 'active';
   target.closedMonth = null;
   target.parentId = buyer.id;
@@ -243,4 +257,40 @@ function keepAsSubsidiary(world: World, buyer: Company, target: Company) {
   target.board = [];
   target.vetoes = [];
   for (const s of target.staff) s.morale = clamp(s.morale - 10, 0, 100);
+}
+
+/**
+ * `company.merge` (founder exits): fold a subsidiary into its parent in the
+ * same city: cash, loans, contracts, most customers and staff come across
+ * (integration risk as with any merger), and the subsidiary closes.
+ */
+export function mergeSubsidiary(world: World, actorId: Id, companyId: Id) {
+  const target = getCompany(world, companyId);
+  ensure(founderExitsOn(world), 'merge.off', 'Not available yet.');
+  ensure(target.parentId, 'merge.parent', 'Only a company you own as a subsidiary can be merged.');
+  const parent = getCompany(world, target.parentId);
+  ensure(
+    parent.founderIds.includes(actorId),
+    'company.forbidden',
+    'Only the parent company’s founders can merge it.',
+  );
+  ensure(
+    parent.status === 'active' && target.status === 'active',
+    'company.closed',
+    'Both companies must be operating.',
+  );
+  ensure(
+    parent.market === target.market,
+    'merge.market',
+    'A subsidiary in another city keeps trading there: it can’t be merged in.',
+  );
+  const m = getMarket(world, target.market);
+  mergeInto(world, parent, target);
+  target.status = 'acquired';
+  target.closedMonth = m.month;
+  for (const fid of target.founderIds) {
+    const f = world.players[fid];
+    if (f) f.companyIds = f.companyIds.filter((id) => id !== target.id);
+  }
+  return { message: `${target.name} is now part of ${parent.name}.` };
 }

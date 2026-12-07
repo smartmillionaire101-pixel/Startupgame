@@ -149,8 +149,25 @@ export {
   dealNeedsOn,
   BRANCHES_NOTE,
   branchesOn,
+  FOUNDER_EXITS_NOTE,
+  founderExitsOn,
+  LIQUIDITY_NOTE,
+  liquidityOn,
+  DESIGNER_LUXURY_NOTE,
+  designerLuxuryOn,
   RELEASES,
 } from './releases.js';
+// Market liquidity: AI market makers, the book and the fill preview.
+export {
+  LIQUIDITY,
+  bookLevels,
+  capacityOf,
+  fillPlan,
+  sharesForAmount,
+  type Book,
+  type FillPlan,
+  type LiquidityLabel,
+} from './liquidity.js';
 // Bankers: negotiating with shareholders, the licence process, the first session.
 export {
   BANKERS,
@@ -277,6 +294,9 @@ export {
   CAR_MODEL_IDS,
   SELL_BACK,
   carsFor,
+  LUXE_SLOTS,
+  isLuxeSlot,
+  topTierOf,
 } from './data/lifestyle-shop.js';
 export type { FurnitureSlot, FurnitureItem, CarModel, CarModelId } from './data/lifestyle-shop.js';
 // Wave 7: needs, mood and life at home.
@@ -596,3 +616,23 @@ export {
   mandateOffers,
   talkCheck,
 } from './bankwork.js';
+export {
+  AWAY_GRACE_MIN,
+  MAX_HOME_GUESTS,
+  VISIT_MIN,
+  liveHomeGuests,
+  homeMinute,
+} from './homeguests.js';
+export {
+  BUDGETS as DESIGN_BUDGETS,
+  BUDGETS_LUXE as DESIGN_BUDGETS_LUXE,
+  EXTRAS_BY_BUDGET,
+  DESIGNER_FINANCE,
+  CITY_STYLES,
+  DESIGN_STYLES,
+  EXTRAS_BY_HOME,
+  designPlan,
+  designerOf,
+  type DesignBudgetId,
+  type DesignStyleId,
+} from './designer.js';

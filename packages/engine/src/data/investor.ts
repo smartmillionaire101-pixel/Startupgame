@@ -228,6 +228,12 @@ export const FIRST_FUND = {
   },
   /** Deals, markups and DPI counted (beyond these the record speaks through the multiple). */
   dealsCap: 12,
+  /**
+   * Founder exits: until a company you backed has raised at a higher price,
+   * the first five deals count fully toward the size and each one after
+   * counts a fifth (so following the suggested size still reaches a first close).
+   */
+  unproven: { fullDeals: 5, weight: 0.2 },
   markupsCap: 4,
   dpiCap: 2,
   /** The suggested size's range: LPs take you seriously up to `hi` × the size. */

@@ -103,7 +103,12 @@ export type FloorKind =
   | 'stone'
   // Wave 12: light honey oak and big cream tiles (the home's warm floors).
   | 'oak'
-  | 'cream';
+  | 'cream'
+  // Designer luxury: herringbone parquet and a black marble veined in gold.
+  | 'herringbone'
+  | 'marble-dark'
+  // …and the cities' looks: Cairo's geometric zellige.
+  | 'zellige';
 
 /** One texture covers this many metres. */
 export const FLOOR_SCALE: Record<FloorKind, number> = {
@@ -122,6 +127,9 @@ export const FLOOR_SCALE: Record<FloorKind, number> = {
   stone: 3,
   oak: 2.4,
   cream: 2.4,
+  herringbone: 1.6,
+  'marble-dark': 3,
+  zellige: 1.2,
 };
 
 export function floorTexture(kind: FloorKind, tint?: string): THREE.Texture {
@@ -194,6 +202,113 @@ export function floorTexture(kind: FloorKind, tint?: string): THREE.Texture {
             g.lineWidth = 2;
             g.strokeRect(col * plankW, row * plankL + off, plankW, plankL);
           }
+        break;
+      }
+      case 'herringbone': {
+        // Short planks laid in a zigzag (columns slanting one way, then the other), honey to walnut.
+        const cw = s / 4;
+        const ph = s / 8;
+        const slope = ph;
+        for (let col = 0; col < 4; col++) {
+          const dir = col % 2 ? -1 : 1;
+          const x0 = col * cw;
+          for (let row = -2; row < 10; row++) {
+            const y = row * ph;
+            const v = (r() - 0.5) * 34;
+            g.fillStyle = `rgb(${150 + v},${98 + v * 0.7},${56 + v * 0.5})`;
+            g.beginPath();
+            g.moveTo(x0, y);
+            g.lineTo(x0 + cw, y + slope * dir);
+            g.lineTo(x0 + cw, y + ph + slope * dir);
+            g.lineTo(x0, y + ph);
+            g.closePath();
+            g.fill();
+            g.strokeStyle = 'rgba(40,20,8,0.5)';
+            g.lineWidth = 1.5;
+            g.stroke();
+            g.strokeStyle = 'rgba(60,30,10,0.12)';
+            g.lineWidth = 1;
+            g.beginPath();
+            g.moveTo(x0 + 4, y + ph * 0.45);
+            g.lineTo(x0 + cw - 4, y + ph * 0.55 + slope * dir);
+            g.stroke();
+          }
+        }
+        break;
+      }
+      case 'zellige': {
+        // Glazed tiles: an eight-point star in each, turquoise, cobalt and white.
+        const n = 4;
+        const c = s / n;
+        g.fillStyle = '#f2ece0';
+        g.fillRect(0, 0, s, s);
+        for (let i = 0; i < n; i++)
+          for (let j = 0; j < n; j++) {
+            const cx = i * c + c / 2;
+            const cy = j * c + c / 2;
+            const star = (rad: number, fill: string) => {
+              g.fillStyle = fill;
+              g.beginPath();
+              for (let q = 0; q < 16; q++) {
+                const a = (q / 16) * Math.PI * 2 + Math.PI / 16;
+                const rr = q % 2 ? rad * 0.62 : rad;
+                g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+              }
+              g.closePath();
+              g.fill();
+            };
+            star(c * 0.5, (i + j) % 2 ? '#1d6f8a' : '#1f3f86');
+            star(c * 0.3, '#2aa3a0');
+            star(c * 0.12, '#f2ece0');
+            // The corners between the stars.
+            g.fillStyle = '#c69a3a';
+            for (const [dx, dy] of [
+              [0, 0],
+              [c, 0],
+              [0, c],
+              [c, c],
+            ] as const) {
+              g.beginPath();
+              g.arc(i * c + dx, j * c + dy, c * 0.09, 0, Math.PI * 2);
+              g.fill();
+            }
+          }
+        g.strokeStyle = 'rgba(80,70,60,0.35)';
+        g.lineWidth = 1;
+        for (let i = 0; i <= n; i++) {
+          g.beginPath();
+          g.moveTo(i * c, 0);
+          g.lineTo(i * c, s);
+          g.moveTo(0, i * c);
+          g.lineTo(s, i * c);
+          g.stroke();
+        }
+        break;
+      }
+      case 'marble-dark': {
+        g.fillStyle = '#1d1c1f';
+        g.fillRect(0, 0, s, s);
+        for (let k = 0; k < 10; k++) {
+          const goldVein = k % 3 === 0;
+          g.strokeStyle = goldVein
+            ? `rgba(214,175,80,${0.35 + r() * 0.3})`
+            : `rgba(235,235,240,${0.08 + r() * 0.14})`;
+          g.lineWidth = goldVein ? 1 + r() * 1.5 : 0.6 + r() * 1.6;
+          g.beginPath();
+          let x = r() * s;
+          let y = 0;
+          g.moveTo(x, y);
+          while (y < s) {
+            x += (r() - 0.5) * 46;
+            y += 8 + r() * 26;
+            g.lineTo(x, y);
+          }
+          g.stroke();
+        }
+        g.strokeStyle = 'rgba(214,175,80,0.35)';
+        g.lineWidth = 2;
+        g.strokeRect(0, 0, s / 2, s / 2);
+        g.strokeRect(s / 2, s / 2, s / 2, s / 2);
         break;
       }
       case 'tile':
@@ -320,6 +435,206 @@ export function floorTexture(kind: FloorKind, tint?: string): THREE.Texture {
         break;
       }
     }
+  });
+}
+
+/**
+ * Designer luxury: a wall finish that's more than paint, as a texture one
+ * metre wide and a wall high (repeat it along the wall): walnut panelling
+ * with raised panels and a dado rail, or a veined marble wainscot under the
+ * painted wall with a brass rail. Null for a plain paint.
+ */
+/** The wall finishes drawn as a texture (the rest are plain paint). */
+export const TEXTURED_WALLS = new Set([
+  'panelled',
+  'wainscot',
+  'limewash',
+  'imigongo',
+  'raw-concrete',
+  'timber',
+]);
+
+export function wallTexture(kind: string, paint: string): THREE.Texture | null {
+  if (!TEXTURED_WALLS.has(kind)) return null;
+  return canvasTex(`wall:${kind}:${paint}`, 256, (g, s) => {
+    const r = rnd(kind.length * 131);
+    if (kind === 'limewash') {
+      // Lime-washed plaster: soft mottling, a carved timber dado (Lamu).
+      g.fillStyle = '#efe8da';
+      g.fillRect(0, 0, s, s);
+      for (let k = 0; k < 140; k++) {
+        g.fillStyle = `rgba(${r() < 0.5 ? '255,255,250' : '200,188,165'},${0.08 + r() * 0.12})`;
+        g.beginPath();
+        g.arc(r() * s, r() * s, 6 + r() * 22, 0, Math.PI * 2);
+        g.fill();
+      }
+      const top = s * 0.66;
+      g.fillStyle = '#b08a5a';
+      g.fillRect(0, top, s, s - top);
+      g.fillStyle = '#8a6438';
+      for (let x = 8; x < s; x += 32) {
+        g.beginPath();
+        g.arc(x + 8, top + (s - top) / 2, 9, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = '#6e4a26';
+      g.fillRect(0, top - 5, s, 5);
+      return;
+    }
+    if (kind === 'imigongo') {
+      // Imigongo: bold black, white and russet zigzags and diamonds in relief.
+      const band = s / 4;
+      for (let b = 0; b < 4; b++) {
+        const y0 = b * band;
+        g.fillStyle = b % 2 ? '#1c1a18' : '#efe6d6';
+        g.fillRect(0, y0, s, band);
+        g.fillStyle = b % 2 ? '#efe6d6' : '#8f3b1f';
+        const w = s / 4;
+        for (let x = 0; x < s; x += w) {
+          g.beginPath();
+          g.moveTo(x, y0 + band);
+          g.lineTo(x + w / 2, y0 + band * 0.18);
+          g.lineTo(x + w, y0 + band);
+          g.closePath();
+          g.fill();
+        }
+        g.fillStyle = b % 2 ? '#8f3b1f' : '#1c1a18';
+        for (let x = 0; x < s; x += w) {
+          g.beginPath();
+          g.moveTo(x + w / 2, y0 + band * 0.45);
+          g.lineTo(x + w * 0.66, y0 + band * 0.72);
+          g.lineTo(x + w / 2, y0 + band * 0.98);
+          g.lineTo(x + w * 0.34, y0 + band * 0.72);
+          g.closePath();
+          g.fill();
+        }
+      }
+      return;
+    }
+    if (kind === 'raw-concrete') {
+      // Board-formed concrete (a Johannesburg loft), drawn bold enough to read
+      // from the camera: warm grey planks each a shade off the next, dark
+      // seams with a lit lip under them, staggered board ends, wood grain,
+      // and a grid of form-tie holes, each a dark plug in a pale ring.
+      g.fillStyle = '#6c665e';
+      g.fillRect(0, 0, s, s);
+      const plank = s / 8;
+      for (let y = 0, i = 0; y < s; y += plank, i++) {
+        const light = i % 2 === 0;
+        g.fillStyle = light
+          ? `rgba(236,226,208,${0.12 + r() * 0.1})`
+          : `rgba(28,24,20,${0.1 + r() * 0.1})`;
+        g.fillRect(0, y, s, plank);
+        // The grain of the boards it was cast against.
+        for (let q = 0; q < 6; q++) {
+          g.strokeStyle = `rgba(${r() < 0.5 ? '30,26,22' : '240,232,215'},${0.12 + r() * 0.1})`;
+          g.lineWidth = 1 + r();
+          const yy = y + 3 + r() * (plank - 6);
+          g.beginPath();
+          g.moveTo(0, yy);
+          g.bezierCurveTo(s * 0.3, yy + (r() - 0.5) * 5, s * 0.7, yy + (r() - 0.5) * 5, s, yy);
+          g.stroke();
+        }
+        // A board's end (staggered row to row).
+        const jx = (((i * 0.37 + 0.15) % 1) * s) | 0;
+        g.fillStyle = 'rgba(25,22,18,0.5)';
+        g.fillRect(jx, y, 3, plank);
+        // The seam: a dark line, a lit lip under it.
+        g.fillStyle = 'rgba(22,19,16,0.7)';
+        g.fillRect(0, y, s, 4);
+        g.fillStyle = 'rgba(245,238,224,0.35)';
+        g.fillRect(0, y + 4, s, 2);
+      }
+      // Form-tie holes: two across, one every other plank.
+      for (const x of [s * 0.25, s * 0.75])
+        for (let y = plank; y < s; y += plank * 2) {
+          g.fillStyle = 'rgba(232,224,210,0.55)';
+          g.beginPath();
+          g.arc(x, y + plank / 2, 9, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = 'rgba(28,24,20,0.85)';
+          g.beginPath();
+          g.arc(x, y + plank / 2, 5.5, 0, Math.PI * 2);
+          g.fill();
+        }
+      return;
+    }
+    if (kind === 'timber') {
+      // Timber-clad (a Krio board house): wide horizontal boards, painted.
+      const board = s / 7;
+      for (let y = 0, i = 0; y < s; y += board, i++) {
+        g.fillStyle = i % 2 ? '#b98552' : '#b07a48';
+        g.fillRect(0, y, s, board);
+        g.fillStyle = 'rgba(60,30,10,0.35)';
+        g.fillRect(0, y + board - 3, s, 3);
+        g.fillStyle = 'rgba(255,230,190,0.18)';
+        g.fillRect(0, y, s, 2);
+      }
+      return;
+    }
+    if (kind === 'panelled') {
+      g.fillStyle = '#5e3b22';
+      g.fillRect(0, 0, s, s);
+      // Two raised panels a metre: a tall one above the dado, a short one below.
+      const panel = (y0: number, h: number) => {
+        g.fillStyle = '#6e4529';
+        g.fillRect(s * 0.12, y0, s * 0.76, h);
+        g.strokeStyle = 'rgba(25,12,4,0.6)';
+        g.lineWidth = 3;
+        g.strokeRect(s * 0.12, y0, s * 0.76, h);
+        g.strokeStyle = 'rgba(255,220,170,0.18)';
+        g.lineWidth = 2;
+        g.strokeRect(s * 0.16, y0 + 6, s * 0.68, h - 12);
+      };
+      panel(s * 0.08, s * 0.5);
+      panel(s * 0.7, s * 0.24);
+      // Grain.
+      g.strokeStyle = 'rgba(30,15,5,0.12)';
+      for (let k = 0; k < 30; k++) {
+        const x = r() * s;
+        g.beginPath();
+        g.moveTo(x, 0);
+        g.lineTo(x + (r() - 0.5) * 10, s);
+        g.stroke();
+      }
+      // The dado rail (in brass) and a cornice line.
+      g.fillStyle = '#c9a24a';
+      g.fillRect(0, s * 0.62, s, 5);
+      g.fillStyle = '#3e2414';
+      g.fillRect(0, 0, s, 6);
+      g.fillRect(0, s - 10, s, 10);
+      return;
+    }
+    // A marble wainscot: the paint above, veined marble below a brass rail.
+    g.fillStyle = paint;
+    g.fillRect(0, 0, s, s);
+    const top = s * 0.58;
+    g.fillStyle = '#eeeae4';
+    g.fillRect(0, top, s, s - top);
+    for (let k = 0; k < 9; k++) {
+      g.strokeStyle = `rgba(110,105,100,${0.12 + r() * 0.2})`;
+      g.lineWidth = 0.6 + r() * 1.8;
+      g.beginPath();
+      let x = r() * s;
+      let y = top;
+      g.moveTo(x, y);
+      while (y < s) {
+        x += (r() - 0.5) * 30;
+        y += 6 + r() * 14;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(0,0,0,0.15)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(s / 2, top);
+    g.lineTo(s / 2, s);
+    g.stroke();
+    g.fillStyle = '#c9a24a';
+    g.fillRect(0, top - 6, s, 6);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.fillRect(0, top - 6, s, 1.5);
   });
 }
 

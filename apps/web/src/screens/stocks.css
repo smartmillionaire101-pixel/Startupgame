@@ -299,3 +299,64 @@ html[data-simple] .chips.stock-chips .chip {
 .stock-buy-go {
   flex: 1;
 }
+
+/* Market liquidity: the quote, the order book and the fill preview (Liquidity.tsx). */
+.stock-quote-top {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.stock-quote-top > div {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 10px;
+  background: var(--surface-2, var(--line));
+}
+.stock-quote-top strong {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.stock-book {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 0.4rem;
+}
+.stock-book th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: right;
+  padding: 0.2rem 0.3rem;
+}
+.stock-book td {
+  text-align: right;
+  padding: 0.25rem 0.3rem;
+  border-top: 1px solid var(--line);
+}
+.stock-book td.good {
+  color: var(--good);
+  font-weight: 700;
+  background: var(--good-soft);
+}
+.stock-book td.bad {
+  color: var(--bad);
+  font-weight: 700;
+  background: var(--bad-soft);
+}
+.stock-preview {
+  margin: 0.5rem 0;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+}
+.stock-preview .stock-kv {
+  margin-bottom: 0.2rem;
+}
+.stock-sell-go {
+  width: 100%;
+  margin-top: 0.4rem;
+}

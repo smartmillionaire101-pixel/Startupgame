@@ -134,7 +134,7 @@ export function Bank({ ctx }: { ctx: PhoneCtx }) {
         ) : (
           view.me.loans.map((l) => (
             <div key={l.id} className="phone-loan">
-              <Line label={l.lender} value={money(l.outstanding, cur)} tone="bad" />
+              <Line label={tx(l.lender)} value={money(l.outstanding, cur)} tone="bad" />
               <div className="small muted">
                 {t('{payment}/mo · {n} months left', {
                   payment: money(l.monthlyPayment, cur),

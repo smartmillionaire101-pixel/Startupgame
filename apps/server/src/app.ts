@@ -1670,6 +1670,25 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     });
 
     /**
+     * Dev only (founder exits): set one of your companies up as it would be at
+     * Series A ('offer' adds an inbound acquisition offer), so the exit flows
+     * can be tried and tested without playing a year.
+     */
+    app.post('/api/dev/scenario', { preHandler: requireUser }, async (req, reply) => {
+      const { companyId, scenario } = z
+        .object({ companyId: z.string().min(1).max(64), scenario: z.enum(['series-a', 'offer']) })
+        .parse(req.body);
+      const c = game.current.companies[companyId];
+      if (!c || !c.founderIds.includes(req.userId!))
+        return reply
+          .code(404)
+          .send({ error: { code: 'company', message: 'That isn’t your company.' } });
+      const r = await game.execute(null, { type: 'company.devScenario', companyId, scenario });
+      if (!r.ok) return reply.code(422).send({ error: r.error });
+      return { ok: true };
+    });
+
+    /**
      * Dev only: move a market's game clock on by some game minutes, up to the
      * month's last minute (resting, flights and hours in tests without waiting).
      */

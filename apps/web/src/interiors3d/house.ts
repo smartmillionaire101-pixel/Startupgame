@@ -30,6 +30,7 @@ import {
   edgeTexture,
   floorTexture,
   mat,
+  wallTexture,
   type FloorKind,
 } from './kit';
 import { buildModel } from './furniture';
@@ -56,7 +57,7 @@ import { HOTEL_STOREY, hotelTower, type TowerSide } from './hotel-tower';
 import { homeWindows, type WallOpening } from '../home/windows';
 
 const WALL_H = 2.6;
-const INNER_H = 1.25;
+export const INNER_H = 1.25;
 const CUT_H = 0.34;
 const THICK = 0.16;
 /** The lawn's top (the house slab and floors sit a little above it). */
@@ -161,7 +162,12 @@ function floorMesh(
     new THREE.PlaneGeometry(w, d),
     mat(tint ?? FLOOR_TINT[kind] ?? '#ffffff', {
       map: tex,
-      rough: kind === 'marble' || kind === 'cream' ? 0.3 : kind === 'bath' ? 0.35 : 0.75,
+      rough:
+        kind === 'marble' || kind === 'cream' || kind === 'marble-dark'
+          ? 0.3
+          : kind === 'bath'
+            ? 0.35
+            : 0.75,
       own: true,
     }),
   );
@@ -545,6 +551,8 @@ export function buildHouse(plan: HomePlan, o: HouseOpts): House {
   });
   // Buy mode's Design tab: the floors and paint you chose (a hotel room is the hotel's).
   const pal = hotel ? HOTEL_WALLS[hotel.tier] : wallPalette(block?.tier ?? null, o.finish?.wall);
+  // Designer luxury: panelling or a marble wainscot on the outer walls (a texture along each run).
+  const wallTex = hotel ? null : wallTexture(o.finish?.wall ?? '', pal.outer);
   // The painted walls (inner walls, the storeys below), apart, so they're known as walls.
   const pk = new Kit();
   if (drop) storeys(k, pk, pal.outer, W, H, drop, o.night);
@@ -571,7 +579,14 @@ export function buildHouse(plan: HomePlan, o: HouseOpts): House {
     const len = b - a;
     const geo = new THREE.BoxGeometry(along === 'x' ? len : THICK, 1, along === 'x' ? THICK : len);
     geo.translate(0, 0.5, 0);
-    const m = new THREE.Mesh(geo, mat(pal.outer, { rough: 0.85 }));
+    let wm = mat(pal.outer, { rough: 0.85 });
+    if (wallTex) {
+      const t = wallTex.clone();
+      t.needsUpdate = true;
+      t.repeat.set(Math.max(1, Math.round(len)), 1);
+      wm = mat('#ffffff', { map: t, rough: 0.55, own: true });
+    }
+    const m = new THREE.Mesh(geo, wm);
     m.castShadow = true;
     m.receiveShadow = true;
     const c = new THREE.Mesh(
@@ -741,9 +756,27 @@ export function buildHouse(plan: HomePlan, o: HouseOpts): House {
     { x0: W, z0: 0, x1: W, z1: H, nx: -1, nz: 0 },
     { x0: 0, z0: H, x1: W, z1: H, nx: 0, nz: -1 },
   ];
+  // Designer luxury: the finish on the inner walls too (the walls you see most
+  // of from above): the lower part of the panelling, wainscot or relief.
+  const innerRun = (wx: number, wz: number, x: number, z: number, len: number) => {
+    if (!wallTex) return false;
+    const t = wallTex.clone();
+    t.needsUpdate = true;
+    t.repeat.set(Math.max(1, Math.round(len)), INNER_H / WALL_H);
+    const geo = new THREE.BoxGeometry(wx, INNER_H, wz);
+    geo.translate(0, INNER_H / 2, 0);
+    const m = new THREE.Mesh(geo, mat('#ffffff', { map: t, rough: 0.55, own: true }));
+    m.position.set(x, 0, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.userData.paint = true;
+    root.add(m);
+    return true;
+  };
   for (const [y, xs] of hLines)
     for (const [a, b] of runs(xs)) {
-      pk.box(b - a + THICK, INNER_H, THICK, pal.inner, (a + b) / 2, 0, y, { rough: 0.85 });
+      if (!innerRun(b - a + THICK, THICK, (a + b) / 2, y, b - a))
+        pk.box(b - a + THICK, INNER_H, THICK, pal.inner, (a + b) / 2, 0, y, { rough: 0.85 });
       k.box(b - a + THICK + 0.03, 0.05, THICK + 0.03, pal.cap, (a + b) / 2, INNER_H, y);
       edgeSegs.push(
         { x0: a, z0: y, x1: b, z1: y, nx: 0, nz: 1 },
@@ -752,7 +785,8 @@ export function buildHouse(plan: HomePlan, o: HouseOpts): House {
     }
   for (const [x, ys] of vLines)
     for (const [a, b] of runs(ys)) {
-      pk.box(THICK, INNER_H, b - a + THICK, pal.inner, x, 0, (a + b) / 2, { rough: 0.85 });
+      if (!innerRun(THICK, b - a + THICK, x, (a + b) / 2, b - a))
+        pk.box(THICK, INNER_H, b - a + THICK, pal.inner, x, 0, (a + b) / 2, { rough: 0.85 });
       k.box(THICK + 0.03, 0.05, b - a + THICK + 0.03, pal.cap, x, INNER_H, (a + b) / 2);
       edgeSegs.push(
         { x0: x, z0: a, x1: x, z1: b, nx: 1, nz: 0 },
@@ -1127,6 +1161,10 @@ export function cutWalls(h: House, azimuth: number) {
     for (const m of s.slabs) {
       m.scale.y = hgt;
       m.userData.done = true;
+      // A textured finish (panelling, a wainscot) shows its lower part on a
+      // cut-away stub, not the whole wall squashed into it.
+      const map = ((m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.map;
+      if (map) map.repeat.y = hgt / WALL_H;
     }
     for (const c of s.caps) c.position.y = hgt;
     s.extras.visible = !cut;

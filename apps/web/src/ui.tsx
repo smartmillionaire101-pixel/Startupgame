@@ -326,6 +326,7 @@ export function Sheet({
   title,
   sub,
   className,
+  tall,
   onClose,
   children,
 }: {
@@ -334,6 +335,12 @@ export function Sheet({
   sub?: string;
   /** Extra class on the panel (`sheet-convo`: the wide two-column conversation panel). */
   className?: string;
+  /**
+   * A list to pick from (features, candidates): on a phone the panel opens at
+   * its full height straight away and the list scrolls inside it, instead of
+   * sizing itself to whatever has laid out so far (feedback 7).
+   */
+  tall?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -352,7 +359,7 @@ export function Sheet({
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div
-        className={className ? `sheet ${className}` : 'sheet'}
+        className={['sheet', tall && 'sheet-tall', className].filter(Boolean).join(' ')}
         role="dialog"
         aria-modal="true"
         aria-label={title}

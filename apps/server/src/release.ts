@@ -3,7 +3,19 @@
  * game plays. Bump `id` for each new note; the engine sends each id once.
  *
  * Logging a note is also a switch (see the engine's releases.ts): this one
- * turns on branches you can run (a branch's own customers, its local
+ * turns on designer luxury (the interior designer fits every plan to your
+ * cash or draws up the full budget on instalments, a Designer tier of
+ * furniture, richer floors and walls, more decor, and a nudge to a bigger
+ * home) and, being later, market liquidity (AI market makers and investors quote a bid and
+ * an ask around fair value, orders walk the book with the impact shown
+ * first, big sales fill in tranches, prices mean-revert to fair value, index
+ * money and buybacks support good companies) and, being later, founder exits
+ * (selling your company to fictional strategic buyers, conglomerates and
+ * private equity, with inbound offers and negotiation; companies you acquire
+ * stay subsidiaries you run and can merge; money put in without shares is a
+ * founder loan the company repays, from the bank, a round or a sale; fair
+ * founder secondaries with a cap by stage; and rebalanced, explained round
+ * valuations) and, being later, branches you can run (a branch's own customers, its local
  * marketing budget and staff, leads from its city in Sales, pitching its
  * businesses in person, and "Sell in a second city" counting customers
  * there) and, being later, what customers need the product to do (a lead
@@ -32,20 +44,19 @@
  * events, Founder Journey 5 (exits) and 4a (decision events and visible
  * rivals) for new worlds.
  */
-import { BRANCHES_NOTE } from '@runway/engine';
+import { DESIGNER_LUXURY_NOTE } from '@runway/engine';
 
 export const RELEASE_NOTE = {
-  id: BRANCHES_NOTE,
+  id: DESIGNER_LUXURY_NOTE,
   text:
-    'Update from your feedback: branches you can run, and customers who say what they need. ' +
-    'Company → Branches shows each branch with its customers, revenue, costs and profit, and how ' +
-    'to grow it. Give a branch a local marketing budget, hire a local sales rep or a manager, or ' +
-    'close it. Sales now finds leads in your branch cities, with a city filter, and when you are ' +
-    'in that city you can pitch its businesses in person. Branch customers count in your customer ' +
-    'total and show in Customers with their city, and "Sell in a second city" is done once a ' +
-    'branch in another city has customers. A discovery meeting in Sales now shows the features a ' +
-    'customer needs by name, and which of them you already have. A deal lost because the product ' +
-    'doesn’t do what they need names the missing feature, and “Open the Roadmap” takes you ' +
-    'straight to it. On the Company screen, “Do it now” on your stage opens the place to work on ' +
-    'that step. Refresh to get it; your game is saved.',
+    'Update from your feedback. Sell your company from Company → Sell: bids from big groups, ' +
+    'strategic buyers and private equity, and strong companies get offers out of the blue. ' +
+    'Companies you acquire stay yours to run. Money you put in is now a loan (Money → Finance → ' +
+    '“Repay me”). From Series A you can sell up to 30% of your shares a year, and valuations weigh ' +
+    'growth and your last round. Every listed company has a bid and an ask. At home, the designer ' +
+    'now fits any budget to the cash you have, or does No expense spared in full on instalments: ' +
+    'a 20% deposit, the rest monthly (see it in the Bank app, pay off early any time). There is a ' +
+    'new Designer range (velvet, marble, chandeliers, gallery walls), herringbone floors, ' +
+    'panelling and jewel-tone walls, and more decor at the top budgets. Guests get their own seat. ' +
+    'Refresh to get it; your game is saved.',
 } as const;

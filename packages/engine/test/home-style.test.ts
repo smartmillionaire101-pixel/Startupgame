@@ -124,7 +124,7 @@ describe('need boosts: applied', () => {
       boosts: Record<string, Record<string, number>>;
       owned: Record<string, number>;
     };
-    expect(Object.keys(v.boosts)).toHaveLength(FURNITURE.length);
+    expect(Object.keys(v.boosts)).toHaveLength(FURNITURE.filter((f) => f.tier < 4).length);
     expect(v.boosts['tv-2']).toEqual({ fun: 2 });
     expect(v.owned.fun).toBe(2);
   });

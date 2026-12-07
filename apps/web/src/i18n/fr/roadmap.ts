@@ -259,6 +259,8 @@ export const roadmap: Record<string, string> = {
   'What customers asked for this month': 'Ce que les clients ont demandé ce mois-ci',
   'Empty.': 'Vide.',
   'Features you can build': 'Fonctionnalités que vous pouvez construire',
+  'Every feature is already on your roadmap or shipped. A bug bash comes back once it ships.':
+    'Toutes les fonctionnalités sont déjà sur votre feuille de route ou lancées. Une chasse aux bugs revient une fois lancée.',
   'Hire contractors': 'Engager des prestataires',
   'Pay {fee} to finish by month end': 'Payer {fee} pour finir d’ici la fin du mois',
   'It shipped clean. Customers will notice next month.':

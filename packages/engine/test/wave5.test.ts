@@ -284,7 +284,9 @@ describe('home and car (Wave 5)', () => {
     const m = w.markets.lagos!;
     const store = byKind(w, 'furniture-store');
     const shop = playerView(w, 'u_founder')!.market.shop;
-    expect(shop.furniture).toHaveLength(FURNITURE.filter((f) => !isRoomSlot(f.slot)).length);
+    expect(shop.furniture).toHaveLength(
+      FURNITURE.filter((f) => !isRoomSlot(f.slot) && f.tier < 4).length,
+    );
     const sofa1 = shop.furniture.find((f) => f.id === 'sofa-1')!;
     expect(sofa1).toMatchObject({ slot: 'sofa', tier: 1, price: scale(col(m), 0.25) });
     const till = bal(w, store.account);
