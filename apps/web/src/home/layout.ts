@@ -169,6 +169,11 @@ export interface HomePlan {
    * wall that faces the camera (the back wall first), not in the bathroom.
    */
   showcase?: readonly string[];
+  /**
+   * Designer luxury round 3: which of the walls you see the gallery goes on
+   * (a city's arrangement, ../interiors3d/placement.ts `arrange`).
+   */
+  galleryPick?: number;
 }
 
 export const TIER_GRID: Record<number, { w: number; h: number }> = {

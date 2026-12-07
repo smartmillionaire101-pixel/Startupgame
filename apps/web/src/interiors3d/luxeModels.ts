@@ -32,27 +32,53 @@ interface LuxeLook {
   /** The rug's field and its medallion. */
   rug: string;
   accent: string;
+  /** The rug's pattern, from the city's own tradition. */
+  pattern: RugPattern;
 }
+
+/**
+ * Round 3: the Designer rugs' patterns, each a procedural texture: a Persian
+ * medallion, a kilim's stepped lozenges, kikoi stripes, kente strips, adire
+ * indigo, an abstract, a mid-century atomic print and a plain bordered rug.
+ */
+export type RugPattern =
+  'medallion' | 'kilim' | 'stripes' | 'kente' | 'adire' | 'abstract' | 'midcentury' | 'border';
 
 /**
  * The Designer tier's finishes (engine OPTION_GROUPS.luxeFinish, by swatch)
  * as a velvet, a wood, a trim and a rug: each city's look in the range.
  */
-const LOOK: Record<string, Omit<LuxeLook, 'trim'> & { trim?: string }> = {
+const LOOK: Record<
+  string,
+  Omit<LuxeLook, 'trim' | 'pattern'> & { trim?: string; pattern?: RugPattern }
+> = {
   // The wood finishes.
-  '#c99a66': { velvet: '#a5612c', wood: '#8a5a32', rug: '#6b8f71', accent: '#e2c48a' }, // cognac on oak
+  '#c99a66': {
+    velvet: '#a5612c',
+    wood: '#8a5a32',
+    rug: '#6b8f71',
+    accent: '#e2c48a',
+    pattern: 'midcentury',
+  }, // cognac on oak
   '#eeeae2': { velvet: '#ece2cf', wood: '#f4f0e8', rug: '#e9dfca', accent: '#c9a24a' }, // ivory on white
   '#2b2a28': { velvet: '#2a2930', wood: '#1f1d1c', rug: '#3a3a40', accent: '#c9a24a' }, // ebony
   '#6b4428': { velvet: '#6e1f2d', wood: '#4a2a17', rug: '#6e1f2d', accent: '#b8862c' }, // oxblood on walnut
   '#1f6e52': { velvet: '#1f6e52', wood: '#3e2414', rug: '#1f6e52', accent: '#b8862c' }, // forest
   // The cities' velvets.
-  '#17634a': { velvet: '#17634a', wood: '#3e2414', rug: '#17634a', accent: '#c9a24a' }, // Lagos emerald
+  '#17634a': {
+    velvet: '#17634a',
+    wood: '#3e2414',
+    rug: '#17634a',
+    accent: '#c9a24a',
+    pattern: 'adire',
+  }, // Lagos emerald
   '#2f6f9a': {
     velvet: '#2f6f9a',
     wood: '#d8c09a',
     trim: '#f1e7d2',
     rug: '#e8dcc2',
     accent: '#2f6f9a',
+    pattern: 'stripes',
   }, // Nairobi: ocean blue on carved pale wood, kikoi stripes
   '#d1a01f': {
     velvet: '#d1a01f',
@@ -60,6 +86,7 @@ const LOOK: Record<string, Omit<LuxeLook, 'trim'> & { trim?: string }> = {
     trim: '#1f6e52',
     rug: '#1f6e52',
     accent: '#c43a2a',
+    pattern: 'kente',
   }, // Accra: kente gold, green and red
   '#869e7a': {
     velvet: '#869e7a',
@@ -67,6 +94,7 @@ const LOOK: Record<string, Omit<LuxeLook, 'trim'> & { trim?: string }> = {
     trim: '#c08a2c',
     rug: '#c08a2c',
     accent: '#f1e7d2',
+    pattern: 'border',
   }, // Freetown: sage and ochre on light oak
   '#8f3b1f': {
     velvet: '#8f3b1f',
@@ -74,6 +102,7 @@ const LOOK: Record<string, Omit<LuxeLook, 'trim'> & { trim?: string }> = {
     trim: '#efe6d6',
     rug: '#efe6d6',
     accent: '#1c1a18',
+    pattern: 'kilim',
   }, // Kigali: russet on black ash, black and white
   '#3a3d42': {
     velvet: '#3a3d42',
@@ -81,6 +110,7 @@ const LOOK: Record<string, Omit<LuxeLook, 'trim'> & { trim?: string }> = {
     trim: '#d1a020',
     rug: '#d1a020',
     accent: '#18191b',
+    pattern: 'abstract',
   }, // Johannesburg: charcoal and mustard on black steel
   '#17837f': {
     velvet: '#17837f',
@@ -88,6 +118,7 @@ const LOOK: Record<string, Omit<LuxeLook, 'trim'> & { trim?: string }> = {
     trim: '#1f3f86',
     rug: '#1f3f86',
     accent: '#d9b44a',
+    pattern: 'kilim',
   }, // Cairo: turquoise and lapis, brass, walnut
   '#1f2c52': {
     velvet: '#1f2c52',
@@ -95,6 +126,7 @@ const LOOK: Record<string, Omit<LuxeLook, 'trim'> & { trim?: string }> = {
     trim: '#6e2230',
     rug: '#6e2230',
     accent: '#c9a24a',
+    pattern: 'medallion',
   }, // London: navy with oxblood, walnut
 };
 
@@ -112,6 +144,7 @@ export function luxeLook(tint?: string): LuxeLook {
     trim: hit?.trim ?? (l > 0.6 ? '#1f4d3c' : GOLD),
     rug: hit?.rug ?? velvet,
     accent: hit?.accent ?? '#b8862c',
+    pattern: hit?.pattern ?? 'medallion',
   };
 }
 
@@ -416,6 +449,378 @@ function medallionTexture(field: string, accent: string): THREE.Texture {
   return t;
 }
 
+/**
+ * A Designer rug in its pattern (`field` and `accent` the look's colours),
+ * drawn once per pattern and colours. Long side along x.
+ */
+function rugTexture(pattern: RugPattern, field: string, accent: string): THREE.Texture {
+  if (pattern === 'medallion') return medallionTexture(field, accent);
+  const key = `${pattern}|${field}|${accent}`;
+  const hit = rugTex.get(key);
+  if (hit) return hit;
+  const W = 512;
+  const H = 340;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  if (g) drawRug(g, W, H, pattern, field, accent);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  rugTex.set(key, t);
+  return t;
+}
+
+function drawRug(
+  g: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  pattern: Exclude<RugPattern, 'medallion'>,
+  field: string,
+  accent: string,
+) {
+  let seed = pattern.length * 97 + 13;
+  const r = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const ivory = '#efe4cc';
+  const dark = '#241a14';
+  const rect = (x: number, y: number, w: number, h: number, fill: string) => {
+    g.fillStyle = fill;
+    g.fillRect(x, y, w, h);
+  };
+  const poly = (pts: [number, number][], fill: string) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.fill();
+  };
+  const disc = (x: number, y: number, rad: number, fill: string) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.arc(x, y, rad, 0, Math.PI * 2);
+    g.fill();
+  };
+  // A woven look over everything: fine lines across and along.
+  const weave = (a: number) => {
+    g.fillStyle = `rgba(0,0,0,${a})`;
+    for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
+    g.fillStyle = `rgba(255,255,255,${a * 0.7})`;
+    for (let x = 0; x < W; x += 6) g.fillRect(x, 0, 1, H);
+  };
+
+  if (pattern === 'kilim') {
+    // A flat-woven kilim (Cairo, Kigali): a zigzag border, rows of stepped
+    // lozenges in the field, little crosses between them.
+    rect(0, 0, W, H, dark);
+    rect(8, 8, W - 16, H - 16, accent);
+    const zig = (y0: number, y1: number) => {
+      const step = 20;
+      for (let x = 8; x < W - 8; x += step)
+        poly(
+          [
+            [x, y1],
+            [x + step / 2, y0],
+            [x + step, y1],
+          ],
+          ivory,
+        );
+    };
+    zig(10, 30);
+    zig(H - 10, H - 30);
+    for (let y = 10; y < H - 10; y += 20)
+      for (const x0 of [10, W - 10])
+        poly(
+          [
+            [x0, y],
+            [x0 === 10 ? 30 : W - 30, y + 10],
+            [x0, y + 20],
+          ],
+          ivory,
+        );
+    rect(36, 36, W - 72, H - 72, dark);
+    rect(42, 42, W - 84, H - 84, field);
+    const lozenge = (cx: number, cy: number, rx: number, ry: number) => {
+      const cols = [dark, ivory, accent, dark, ivory];
+      for (let i = 0; i < cols.length; i++) {
+        const f = 1 - i * 0.19;
+        // Stepped (a kilim can't weave a smooth diagonal).
+        const n = 5;
+        const pts: [number, number][] = [];
+        for (let q = 0; q <= n; q++)
+          pts.push([cx - rx * f + (q * rx * f) / n, cy - (q * ry * f) / n]);
+        for (let q = 1; q <= n; q++)
+          pts.push([cx + (q * rx * f) / n, cy - ry * f + (q * ry * f) / n]);
+        for (let q = 1; q <= n; q++)
+          pts.push([cx + rx * f - (q * rx * f) / n, cy + (q * ry * f) / n]);
+        for (let q = 1; q < n; q++)
+          pts.push([cx - (q * rx * f) / n, cy + ry * f - (q * ry * f) / n]);
+        const stepped: [number, number][] = [];
+        for (let q = 0; q < pts.length; q++) {
+          const [x, y] = pts[q]!;
+          const [nx] = pts[(q + 1) % pts.length]!;
+          stepped.push([x, y], [nx, y]);
+        }
+        poly(stepped, cols[i]!);
+      }
+    };
+    for (const cx of [W * 0.26, W * 0.5, W * 0.74]) lozenge(cx, H / 2, 58, 92);
+    for (const cx of [W * 0.38, W * 0.62])
+      for (const cy of [H * 0.3, H * 0.7]) {
+        rect(cx - 12, cy - 3, 24, 6, ivory);
+        rect(cx - 3, cy - 12, 6, 24, ivory);
+      }
+    weave(0.06);
+    return;
+  }
+
+  if (pattern === 'stripes') {
+    // A kikoi weave (Nairobi): stripes of every width along its length.
+    rect(0, 0, W, H, field);
+    const bands: [number, string][] = [
+      [26, accent],
+      [6, dark],
+      [10, '#b5532e'],
+      [6, dark],
+      [40, field],
+      [8, accent],
+      [4, '#f4ecd8'],
+      [8, accent],
+      [52, field],
+      [14, '#b5532e'],
+    ];
+    let y = 0;
+    let i = 0;
+    while (y < H / 2) {
+      const [h, col] = bands[i % bands.length]!;
+      rect(0, y, W, h, col);
+      rect(0, H - y - h, W, h, col);
+      y += h;
+      i++;
+    }
+    // A pin stripe and a band of chevrons down the middle.
+    rect(0, H / 2 - 18, W, 36, accent);
+    for (let x = 0; x < W; x += 18)
+      poly(
+        [
+          [x, H / 2 + 8],
+          [x + 9, H / 2 - 8],
+          [x + 18, H / 2 + 8],
+          [x + 14, H / 2 + 8],
+          [x + 9, H / 2],
+          [x + 4, H / 2 + 8],
+        ],
+        '#f4ecd8',
+      );
+    weave(0.08);
+    return;
+  }
+
+  if (pattern === 'kente') {
+    // Kente (Accra): narrow woven strips sewn side by side, each a run of
+    // blocks: gold warp stripes, green and red weft blocks, black checks.
+    const gold = '#d1a01f';
+    const strips = 9;
+    const sw = W / strips;
+    const blocks = 6;
+    const bh = H / blocks;
+    for (let si = 0; si < strips; si++)
+      for (let b = 0; b < blocks; b++) {
+        const x = si * sw;
+        const y = b * bh;
+        const kind = (si + b * 2) % 4;
+        if (kind === 0) {
+          rect(x, y, sw, bh, gold);
+          for (let q = 0; q < 4; q++) rect(x + 4 + q * (sw / 4), y, 3, bh, field);
+        } else if (kind === 1) {
+          rect(x, y, sw, bh, field);
+          for (let q = 0; q < 5; q++) rect(x, y + 6 + q * (bh / 5), sw, 4, gold);
+        } else if (kind === 2) {
+          rect(x, y, sw, bh, accent);
+          const c = sw / 4;
+          for (let qx = 0; qx < 4; qx++)
+            for (let qy = 0; qy < Math.ceil(bh / c); qy++)
+              if ((qx + qy) % 2) rect(x + qx * c, y + qy * c, c, Math.min(c, bh - qy * c), dark);
+        } else {
+          rect(x, y, sw, bh, gold);
+          poly(
+            [
+              [x + sw / 2, y + 6],
+              [x + sw - 6, y + bh / 2],
+              [x + sw / 2, y + bh - 6],
+              [x + 6, y + bh / 2],
+            ],
+            field,
+          );
+          disc(x + sw / 2, y + bh / 2, 5, accent);
+        }
+      }
+    // The seams between strips.
+    for (let si = 1; si < strips; si++) rect(si * sw - 1, 0, 2, H, 'rgba(20,14,8,0.5)');
+    weave(0.05);
+    return;
+  }
+
+  if (pattern === 'adire') {
+    // Adire (Lagos): indigo-dyed cloth, its pale patterns kept from the dye
+    // in squares (circles, dots, spirals, lines), an emerald border.
+    const indigo = '#1e2b5e';
+    const pale = '#c9d6ee';
+    rect(0, 0, W, H, field);
+    rect(14, 14, W - 28, H - 28, accent);
+    rect(18, 18, W - 36, H - 36, indigo);
+    const cols = 6;
+    const rows = 4;
+    const cw = (W - 36) / cols;
+    const ch = (H - 36) / rows;
+    g.strokeStyle = pale;
+    for (let i = 0; i < cols; i++)
+      for (let j = 0; j < rows; j++) {
+        const x = 18 + i * cw;
+        const y = 18 + j * ch;
+        const cx = x + cw / 2;
+        const cy = y + ch / 2;
+        g.lineWidth = 2;
+        g.strokeRect(x + 3, y + 3, cw - 6, ch - 6);
+        const kind = (i + j * 3) % 4;
+        g.lineWidth = 3;
+        if (kind === 0)
+          for (const rad of [8, 18, 28]) {
+            g.beginPath();
+            g.arc(cx, cy, Math.min(rad, ch / 2 - 6), 0, Math.PI * 2);
+            g.stroke();
+          }
+        else if (kind === 1)
+          for (let qx = -2; qx <= 2; qx++)
+            for (let qy = -1; qy <= 1; qy++) disc(cx + qx * 12, cy + qy * 18, 3.5, pale);
+        else if (kind === 2) {
+          g.beginPath();
+          for (let a = 0; a < Math.PI * 6; a += 0.2) {
+            const rad = 2 + a * 1.6;
+            const px = cx + Math.cos(a) * rad;
+            const py = cy + Math.sin(a) * rad;
+            if (a === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.stroke();
+        } else
+          for (let q = -3; q <= 3; q++) {
+            g.beginPath();
+            g.moveTo(cx - cw / 2 + 10, cy + q * 9);
+            g.quadraticCurveTo(cx, cy + q * 9 + (q % 2 ? 6 : -6), cx + cw / 2 - 10, cy + q * 9);
+            g.stroke();
+          }
+      }
+    // The dye is never even.
+    for (let k = 0; k < 60; k++) disc(r() * W, r() * H, 10 + r() * 30, 'rgba(10,16,48,0.07)');
+    weave(0.05);
+    return;
+  }
+
+  if (pattern === 'abstract') {
+    // An abstract (Johannesburg): big flat shapes, bold black lines.
+    rect(0, 0, W, H, '#e9e2d4');
+    g.fillStyle = field;
+    g.beginPath();
+    g.arc(W * 0.28, H * 0.95, 160, Math.PI, Math.PI * 2);
+    g.fill();
+    rect(W * 0.55, 0, W * 0.22, H * 0.6, accent);
+    disc(W * 0.78, H * 0.68, 62, '#b5532e');
+    poly(
+      [
+        [W * 0.08, 0],
+        [W * 0.36, 0],
+        [W * 0.16, H * 0.42],
+      ],
+      '#3a3d42',
+    );
+    g.strokeStyle = dark;
+    g.lineWidth = 9;
+    g.beginPath();
+    g.moveTo(0, H * 0.55);
+    g.bezierCurveTo(W * 0.3, H * 0.2, W * 0.5, H * 0.9, W, H * 0.35);
+    g.stroke();
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(W * 0.45, 0);
+    g.lineTo(W * 0.45, H);
+    g.stroke();
+    for (let k = 0; k < 16; k++)
+      disc(W * 0.62 + (k % 4) * 16, H * 0.78 + Math.floor(k / 4) * 16, 4, dark);
+    rect(0, 0, W, 10, dark);
+    rect(0, H - 10, W, 10, dark);
+    weave(0.04);
+    return;
+  }
+
+  if (pattern === 'midcentury') {
+    // A mid-century print (San Francisco): atomic starbursts, boomerangs and
+    // dots on a sage field, a cream border.
+    rect(0, 0, W, H, '#efe4cc');
+    rect(16, 16, W - 32, H - 32, field);
+    const star = (x: number, y: number, rad: number) => {
+      g.strokeStyle = '#f4ecd8';
+      g.lineWidth = 2.5;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+        g.stroke();
+        disc(x + Math.cos(a) * rad, y + Math.sin(a) * rad, 3.5, accent);
+      }
+      disc(x, y, 5, '#c4622d');
+    };
+    const boomerang = (x: number, y: number, rot: number, fill: string) => {
+      g.save();
+      g.translate(x, y);
+      g.rotate(rot);
+      g.fillStyle = fill;
+      g.beginPath();
+      g.moveTo(-40, 10);
+      g.quadraticCurveTo(0, -40, 40, 10);
+      g.quadraticCurveTo(0, -14, -40, 10);
+      g.fill();
+      g.restore();
+    };
+    const spots: [number, number][] = [
+      [90, 90],
+      [250, 200],
+      [420, 110],
+      [140, 250],
+      [360, 270],
+    ];
+    spots.forEach(([x, y], i) => {
+      boomerang(x + 40, y - 30, i * 1.3, i % 2 ? '#c4622d' : accent);
+      star(x, y, 22 + (i % 3) * 6);
+    });
+    for (let k = 0; k < 40; k++)
+      disc(24 + r() * (W - 48), 24 + r() * (H - 48), 3, 'rgba(36,26,20,0.45)');
+    weave(0.04);
+    return;
+  }
+
+  // A plain rug with a simple border (Freetown): a heathered field, two
+  // cream lines and a darker band round it.
+  rect(0, 0, W, H, field);
+  for (let k = 0; k < 900; k++) {
+    g.fillStyle = `rgba(${r() < 0.5 ? '255,245,225' : '60,40,20'},0.08)`;
+    g.fillRect(r() * W, r() * H, 3, 2);
+  }
+  g.strokeStyle = 'rgba(40,26,12,0.55)';
+  g.lineWidth = 22;
+  g.strokeRect(11, 11, W - 22, H - 22);
+  g.strokeStyle = accent;
+  g.lineWidth = 5;
+  g.strokeRect(34, 34, W - 68, H - 68);
+  g.lineWidth = 2;
+  g.strokeRect(44, 44, W - 88, H - 88);
+  weave(0.05);
+}
+
 const rug: Builder = (k, o) => {
   const L = luxeLook(o.tint);
   const w = o.w - 0.06;
@@ -425,7 +830,7 @@ const rug: Builder = (k, o) => {
   const field = L.rug;
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(long ? w : d, long ? d : w),
-    mat('#ffffff', { map: medallionTexture(field, L.accent), rough: 0.95 }),
+    mat('#ffffff', { map: rugTexture(L.pattern, field, L.accent), rough: 0.95 }),
   );
   mesh.rotation.x = -Math.PI / 2;
   if (!long) mesh.rotation.z = Math.PI / 2;
@@ -476,6 +881,67 @@ const art: Builder = (k, o) => {
     k.box(w + 0.03, h + 0.03, 0.058, '#f6f1e6', x, cy - h / 2 - 0.015, z);
     k.plane(w, h, '#ffffff', x, cy, z + 0.032, { map: paintingTexture(seed + i * 5 + 12) });
   };
+  if (o.standing) {
+    // On a low inner wall (drawn cut away), nothing floats over it: a
+    // sideboard against the wall with frames leaning on it, and the big
+    // original on a gilt easel beside it.
+    const L = luxeLook(o.tint);
+    const zb = z + 0.2;
+    const W = 1.5;
+    k.box(W, 0.62, 0.38, L.wood, 0, 0.14, zb, { round: 0.02 });
+    k.box(W + 0.06, 0.04, 0.42, MARBLE, 0, 0.76, zb, { rough: 0.2 });
+    for (const sx of [-1, 0, 1]) {
+      k.box(W / 3 - 0.06, 0.5, 0.012, tone(L.wood, 0.08), (sx * W) / 3, 0.2, zb + 0.19);
+      k.sphere(0.02, GOLD, (sx * W) / 3, 0.47, zb + 0.205, gold);
+    }
+    for (const sx of [-1, 1]) {
+      k.box(0.05, 0.14, 0.05, GOLD, (sx * (W - 0.1)) / 2, 0, zb - 0.14, gold);
+      k.box(0.05, 0.14, 0.05, GOLD, (sx * (W - 0.1)) / 2, 0, zb + 0.14, gold);
+    }
+    k.box(W, 0.03, 0.39, GOLD, 0, 0.14, zb, gold);
+    // Frames leaning on the wall, on the marble.
+    const lean = (x: number, w: number, h: number, colour: string, i: number) => {
+      const f = new Kit();
+      f.box(w + 0.1, h + 0.1, 0.04, colour, 0, 0, 0, colour === GOLD ? gold : {});
+      f.box(w + 0.02, h + 0.02, 0.046, '#f6f1e6', 0, 0.04, 0);
+      f.plane(w, h, '#ffffff', 0, 0.05 + h / 2, 0.024, { map: paintingTexture(seed + i * 5 + 12) });
+      const g = f.build();
+      g.position.set(x, 0.78, z + 0.06);
+      g.rotation.x = -0.12;
+      k.keep(g);
+    };
+    lean(-0.42, 0.44, 0.34, GOLD, 3);
+    lean(0.05, 0.3, 0.38, '#1d1d22', 6);
+    lean(0.42, 0.26, 0.2, GOLD, 7);
+    k.cyl(0.07, 0.05, 0.22, L.accent, -0.05, 0.78, zb + 0.08, { rough: 0.3 });
+    // The easel: three gilt legs, a ledge, the original on it.
+    const ex = W / 2 + 0.5;
+    const ez = z + 0.42;
+    const legs: [number, number, number][] = [
+      [-0.3, 0.12, -0.12],
+      [0.3, 0.12, 0.12],
+      [0, -0.32, 0],
+    ];
+    for (const [dx, dz, rz] of legs) {
+      const g = new Kit();
+      g.box(0.04, 1.85, 0.04, GOLD, 0, 0, 0, gold);
+      const lg = g.build();
+      lg.position.set(ex + dx, 0, ez + dz);
+      lg.rotation.set(dz > 0 ? -0.1 : 0.14, 0, rz);
+      k.keep(lg);
+    }
+    k.box(0.8, 0.04, 0.12, GOLD, ex, 0.78, ez + 0.14, gold);
+    const big = new Kit();
+    big.box(0.98, 0.78, 0.05, GOLD, 0, 0, 0, gold);
+    big.box(0.86, 0.66, 0.055, tone(GOLD, -0.2), 0, 0.06, 0, gold);
+    big.box(0.78, 0.58, 0.058, '#f6f1e6', 0, 0.1, 0);
+    big.plane(0.74, 0.54, '#ffffff', 0, 0.39, 0.032, { map: paintingTexture(seed + 12) });
+    const bg = big.build();
+    bg.position.set(ex, 0.8, ez + 0.12);
+    bg.rotation.x = -0.1;
+    k.keep(bg);
+    return;
+  }
   frame(0, y, 1.15, 0.86, 0.11, GOLD, 0);
   // A picture light over it.
   k.box(0.62, 0.035, 0.07, GOLD, 0, y + 0.58, z + 0.07, gold);

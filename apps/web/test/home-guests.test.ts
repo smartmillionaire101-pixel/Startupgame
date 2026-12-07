@@ -18,7 +18,13 @@ import {
 } from '../src/home/layout';
 import { findPath, type Grid } from '../src/home/path';
 import { assignSpots, guestSpotList } from '../src/home/guests';
-import { MOVABLE, extraKey, withPlacements } from '../src/interiors3d/placement';
+import {
+  MOVABLE,
+  arrange,
+  arrangementFor,
+  extraKey,
+  withPlacements,
+} from '../src/interiors3d/placement';
 
 /**
  * Player feedback: "When I invite friends over they are sitting on top of
@@ -235,7 +241,56 @@ describe('chandeliers hang over the room, gallery walls face you', () => {
       for (const [k, s] of Object.entries(out.slots))
         if (all.has(k) && !s.wall)
           expect(findPath(g, out.door, s.interact), `${k} reachable`).not.toBeNull();
-      // The gallery wall faces the camera (rot 0).
-      if (out.slots.art) expect((out.slots.art as { rot?: number }).rot ?? 0).toBe(0);
+      // The gallery faces the camera (on the back wall, or standing against a
+      // low inner wall on free floor), or hangs on the right outer wall.
+      if (out.slots.art) {
+        const a = out.slots.art as { x: number; y: number; rot?: number };
+        const rot = a.rot ?? 0;
+        expect(
+          rot === 0 || (rot === 3 && a.x === out.w - 1),
+          `art at ${a.x},${a.y} rot ${rot}`,
+        ).toBe(true);
+        if (rot === 0 && a.y > 0)
+          expect(blockedTiles(out, all).has(key(a.x, a.y)), 'standing on free floor').toBe(false);
+      }
+    });
+});
+
+describe('each city arranges its luxury home its own way', () => {
+  const sold = FURNITURE_SLOTS.filter((s) => !['laptop', 'wifi', 'power', 'gaming'].includes(s));
+  const cities = Object.keys(CITY_STYLES);
+  for (const tier of [1, 2, 3, 4, 5])
+    it(`tier ${tier}: every arrangement is reachable, chandeliers over the room`, () => {
+      const base0 = floorsFor(tier, homeSpecOf(null, tier))[0]!;
+      const owned = new Set<string>(sold.filter((s) => base0.slots[s]));
+      const base = {
+        ...base0,
+        ...(owned.has('lights') ? { hanging: ['lights'] } : {}),
+        ...(owned.has('art') ? { showcase: ['art'] } : {}),
+      };
+      const looks = new Set<string>();
+      for (const c of cities) {
+        const out = withPlacements(arrange(base, owned, arrangementFor(c)), owned, {}, []);
+        const g = gridOf(out, owned);
+        for (const [k, s] of Object.entries(out.slots))
+          if (owned.has(k) && !s.wall)
+            expect(findPath(g, out.door, s.interact), `${c}: ${k} reachable`).not.toBeNull();
+        expect(blockedTiles(out, owned).has(key(out.door.x, out.door.y)), `${c}: the door`).toBe(
+          false,
+        );
+        if (out.slots.lights && base.hanging)
+          expect(['hall', 'landing', 'bathroom', 'balcony']).not.toContain(
+            roomAt(out, out.slots.lights.x, out.slots.lights.y),
+          );
+        looks.add(
+          Object.entries(out.slots)
+            .filter(([k]) => owned.has(k))
+            .map(([k, s]) => `${k}${s.x},${s.y},${(s as { rot?: number }).rot ?? '-'}`)
+            .sort()
+            .join(' '),
+        );
+      }
+      // The luxury flat: ten cities, ten arrangements.
+      if (tier === 2) expect(looks.size).toBe(cities.length);
     });
 });

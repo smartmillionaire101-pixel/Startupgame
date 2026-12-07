@@ -57,7 +57,7 @@ import { HOTEL_STOREY, hotelTower, type TowerSide } from './hotel-tower';
 import { homeWindows, type WallOpening } from '../home/windows';
 
 const WALL_H = 2.6;
-const INNER_H = 1.25;
+export const INNER_H = 1.25;
 const CUT_H = 0.34;
 const THICK = 0.16;
 /** The lawn's top (the house slab and floors sit a little above it). */

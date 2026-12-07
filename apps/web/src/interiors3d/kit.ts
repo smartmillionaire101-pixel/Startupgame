@@ -512,30 +512,49 @@ export function wallTexture(kind: string, paint: string): THREE.Texture | null {
       return;
     }
     if (kind === 'raw-concrete') {
-      // Board-formed concrete: plank marks and form-tie holes.
-      g.fillStyle = '#7f7d78';
+      // Board-formed concrete (a Johannesburg loft), drawn bold enough to read
+      // from the camera: warm grey planks each a shade off the next, dark
+      // seams with a lit lip under them, staggered board ends, wood grain,
+      // and a grid of form-tie holes, each a dark plug in a pale ring.
+      g.fillStyle = '#6c665e';
       g.fillRect(0, 0, s, s);
       const plank = s / 8;
-      for (let y = 0; y < s; y += plank) {
-        g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '30,30,30'},${0.06 + r() * 0.1})`;
+      for (let y = 0, i = 0; y < s; y += plank, i++) {
+        const light = i % 2 === 0;
+        g.fillStyle = light
+          ? `rgba(236,226,208,${0.12 + r() * 0.1})`
+          : `rgba(28,24,20,${0.1 + r() * 0.1})`;
         g.fillRect(0, y, s, plank);
         // The grain of the boards it was cast against.
-        g.strokeStyle = 'rgba(30,30,30,0.12)';
-        for (let q = 0; q < 3; q++) {
-          const yy = y + r() * plank;
+        for (let q = 0; q < 6; q++) {
+          g.strokeStyle = `rgba(${r() < 0.5 ? '30,26,22' : '240,232,215'},${0.12 + r() * 0.1})`;
+          g.lineWidth = 1 + r();
+          const yy = y + 3 + r() * (plank - 6);
           g.beginPath();
           g.moveTo(0, yy);
-          g.lineTo(s, yy + (r() - 0.5) * 6);
+          g.bezierCurveTo(s * 0.3, yy + (r() - 0.5) * 5, s * 0.7, yy + (r() - 0.5) * 5, s, yy);
           g.stroke();
         }
-        g.fillStyle = 'rgba(30,30,30,0.35)';
-        g.fillRect(0, y, s, 2);
+        // A board's end (staggered row to row).
+        const jx = (((i * 0.37 + 0.15) % 1) * s) | 0;
+        g.fillStyle = 'rgba(25,22,18,0.5)';
+        g.fillRect(jx, y, 3, plank);
+        // The seam: a dark line, a lit lip under it.
+        g.fillStyle = 'rgba(22,19,16,0.7)';
+        g.fillRect(0, y, s, 4);
+        g.fillStyle = 'rgba(245,238,224,0.35)';
+        g.fillRect(0, y + 4, s, 2);
       }
-      g.fillStyle = 'rgba(50,50,50,0.45)';
+      // Form-tie holes: two across, one every other plank.
       for (const x of [s * 0.25, s * 0.75])
-        for (const y of [s * 0.25, s * 0.75]) {
+        for (let y = plank; y < s; y += plank * 2) {
+          g.fillStyle = 'rgba(232,224,210,0.55)';
           g.beginPath();
-          g.arc(x, y, 3, 0, Math.PI * 2);
+          g.arc(x, y + plank / 2, 9, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = 'rgba(28,24,20,0.85)';
+          g.beginPath();
+          g.arc(x, y + plank / 2, 5.5, 0, Math.PI * 2);
           g.fill();
         }
       return;

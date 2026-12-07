@@ -28,6 +28,11 @@ export interface ModelOpts {
   /** An accent colour (a venue's brand, a car's paint). */
   tint?: string;
   seed?: number;
+  /**
+   * On a low inner wall (drawn cut away): a Designer gallery stands (an easel,
+   * frames leaning on a sideboard) rather than floating over it.
+   */
+  standing?: boolean;
 }
 
 interface Lamp {

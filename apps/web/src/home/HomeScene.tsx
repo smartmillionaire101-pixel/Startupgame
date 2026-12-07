@@ -41,6 +41,8 @@ import {
   snapToWall,
   turnOnWall,
   withPlacements,
+  arrange,
+  arrangementFor,
   type Placement,
 } from '../interiors3d/placement';
 import { BuySheet, PlaceBar } from '../interiors3d/BuyMode';
@@ -467,9 +469,16 @@ export function HomeScene({
         : walledPlan,
     [walledPlan, hangKey, showKey],
   );
+  // Round 3: a Designer home is arranged its city's way (the same flat, laid out differently).
+  const homeCity = view.here?.id ?? view.market.id;
+  const designer = [...tiers.values()].some((t) => t >= 4);
+  const arrangedPlan = useMemo(
+    () => (designer ? arrange(hungPlan, owned, arrangementFor(homeCity)) : hungPlan),
+    [designer, hungPlan, owned, homeCity],
+  );
   const plan = useMemo(
-    () => (hotelTier ? basePlan : withPlacements(hungPlan, owned, placed, extraKeys)),
-    [hotelTier, basePlan, hungPlan, owned, placed, extraKeys],
+    () => (hotelTier ? basePlan : withPlacements(arrangedPlan, owned, placed, extraKeys)),
+    [hotelTier, basePlan, arrangedPlan, owned, placed, extraKeys],
   );
   /** What you own here, the extras that found a spot on this floor among it. */
   const ownedHere = useMemo(() => {

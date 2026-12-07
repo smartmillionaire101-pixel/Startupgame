@@ -25,6 +25,7 @@ import { GROUND_Y, STOREY, buildHouse, cutWalls, wallOf, type House } from './ho
 import { buildEstateModel } from './estate-models';
 import { buildDivider, refinish, upholstered } from './dividers';
 import { hasLuxe } from './luxeModels';
+import { fitOnInnerWall } from './wallFit';
 import { groundsFor } from '../home/grounds';
 import { Kit, disposeTree, mat } from './kit';
 import type { HomeFinish } from './finishes';
@@ -511,11 +512,15 @@ export default function Home3D(props: Home3DProps): ReactElement | null {
           ? { x: o.spot.x + o.spot.w / 2, z: o.spot.y + o.spot.h / 2, w: o.spot.w, d: o.spot.h }
           : frameOf(o.spot, ry);
       if (o.outdoor && Math.abs(Math.sin(ry)) > 0.7) [fr.w, fr.d] = [fr.d, fr.w];
+      // Round 3: on an inner wall (drawn low) a picture hangs within it.
+      const inner = !!o.spot.wall && !o.outdoor && outerWallOf(plan, o.spot) === null;
+      const standing = inner && id === 'art' && (o.tier ?? 1) >= 4 && hasLuxe(id);
       const model = buildEstateModel(id, {
         w: fr.w,
         d: fr.d,
         tier: o.tier ?? 1,
         seed: Math.round(o.spot.x * 7 + o.spot.y),
+        ...(standing ? { standing: true } : {}),
         // Designer luxury: the Designer tier takes its finish as its velvet and wood.
         ...((o.tier ?? 1) >= 4 && hasLuxe(id)
           ? o.finish && o.owned
@@ -551,14 +556,22 @@ export default function Home3D(props: Home3DProps): ReactElement | null {
         }
       }
       // A picture hung higher or lower.
-      if (o.spot.wall && o.spot.lift) g.position.y += o.spot.lift * LIFT_STEP;
+      const lift = o.spot.wall && o.spot.lift ? o.spot.lift * LIFT_STEP : 0;
+      g.position.y += lift;
+      let fitScale = 1;
+      if (inner && !standing) {
+        const fit = fitOnInnerWall(g, fr.d, lift);
+        fitScale = fit.scale;
+        g.scale.setScalar(fit.scale);
+        g.position.add(fit.offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), ry));
+      }
       g.traverse((c) => (c.userData.obj = o.id));
       g.userData.obj = o.id;
       const wall = o.spot.wall ? outerWallOf(plan, o.spot) : null;
       placed.set(o.id, { obj: o, model, group: g, ry, wall });
       root.add(g);
       for (const l of model.lamps) {
-        const p = l.pos.clone();
+        const p = l.pos.clone().multiplyScalar(fitScale);
         p.applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
         p.add(g.position);
         lampsOut.push({ ...l, pos: p });

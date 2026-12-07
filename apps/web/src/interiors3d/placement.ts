@@ -14,6 +14,7 @@
 import { blockedTiles, key, roomAt, wallEdges, type HomePlan, type Spot } from '../home/layout';
 import { findPath } from '../home/path';
 import { overOpening, wallOpenings } from '../home/windows';
+import { facingOf } from './catalog';
 
 export interface Placement {
   x: number;
@@ -448,6 +449,45 @@ function hangTarget(plan: HomePlan, k: string): Placement | undefined {
     : undefined;
 }
 
+/** Tall things a gallery wall behind them would be hidden by. */
+const TALL = new Set(['wardrobe', 'books', 'fridge', 'kitchen', 'bed', 'gaming', 'washer']);
+
+/**
+ * Round 3: how much worse a spot is for a gallery wall. The back wall is
+ * drawn full height facing the camera: best. Next, a low inner wall facing
+ * the camera, where the gallery stands (a sideboard with frames leaning on
+ * it, an easel beside, ./luxeModels.ts) on free floor; then the right outer
+ * wall, full height but seen almost edge on (the camera looks in from the
+ * front left, ./Home3D.tsx, cutting the left one away). Anywhere else is a
+ * last resort. Not behind a wardrobe or the bed, nor in the bathroom or hall.
+ */
+function showcaseCost(plan: HomePlan, owned: ReadonlySet<string>, p: Placement): number {
+  const on = (x: number, y: number, tall: boolean) =>
+    Object.entries(plan.slots).some(
+      ([k, o]) =>
+        owned.has(k) &&
+        !o.wall &&
+        o.blocked &&
+        (!tall || TALL.has(slotOf(k))) &&
+        x >= o.x &&
+        x < o.x + o.w &&
+        y >= o.y &&
+        y < o.y + o.h,
+    );
+  let wall: number;
+  if (p.rot === 0 && p.y === 0) wall = 0;
+  else if (p.rot === 0)
+    // (The sideboard on this tile, the easel on the next one along.)
+    wall = 6 + (on(p.x, p.y, false) || on(p.x + 1, p.y, false) ? 40 : 0);
+  else if (p.rot === 3 && p.x === plan.w - 1) wall = 10;
+  else wall = 30;
+  return (
+    wall +
+    (on(p.x, p.y, true) ? 15 : 0) +
+    (HANG_AVOID.has(roomAt(plan, p.x, p.y) ?? 'hall') ? 1000 : 0)
+  );
+}
+
 /** Every tile you can walk to from `from` (4-way, walls between tiles). */
 function reachFrom(
   g: { w: number; h: number; blocked: ReadonlySet<string>; walls: ReadonlySet<string> },
@@ -530,17 +570,25 @@ function freeSpot(
     Math.abs(p.y - base.y) +
     (base.wall && face !== undefined && p.rot !== face ? 0.5 : 0) +
     (kept.has(key(p.x, p.y)) ? 1000 : 0) +
-    (show
-      ? (p.rot !== 0 ? 8 : 0) +
-        (p.y !== 0 ? 2 : 0) +
-        (HANG_AVOID.has(roomAt(plan, p.x, p.y) ?? 'hall') ? 1000 : 0)
-      : 0);
+    (show ? showcaseCost(plan, owned, p) : 0);
   tries.sort((a, z) => d(a) - d(z));
+  // A city's arrangement: the gallery on another of the walls you see.
+  // (Another wall, or a stretch of the same one a way along, still in full view.)
+  const skip = show && plan.galleryPick ? plan.galleryPick : 0;
+  let best: (Spot & { rot: number }) | null = null;
+  const taken: Placement[] = [];
   for (const p of tries) {
     const f = fitted(plan, owned, k, p);
-    if (f) return f;
+    if (!f) continue;
+    if (!skip) return f;
+    if (!best) best = f;
+    else if (showcaseCost(plan, owned, p) >= 15) continue;
+    if (taken.some((q) => q.rot === p.rot && Math.abs(q.x - p.x) + Math.abs(q.y - p.y) < 3))
+      continue;
+    taken.push(p);
+    if (taken.length > skip) return f;
   }
-  return null;
+  return best;
 }
 
 /**
@@ -571,10 +619,6 @@ export function withPlacements(
   );
   if (!entries.length && !extras.length && !overWindow.length && !hangHome.length) return plan;
   let out: HomePlan = { ...plan, slots: { ...plan.slots } };
-  for (const k of hangHome) {
-    const f = freeSpot(out, owned, k);
-    if (f) out.slots[k] = f;
-  }
   for (const [k, s] of overWindow) {
     const f = freeSpot(out, new Set([...owned, k]), k, {
       x: s.x,
@@ -593,16 +637,13 @@ export function withPlacements(
     if (!f) continue;
     out.slots[slot] = f;
     // The sofa's seats move with it.
-    if (slot === 'sofa') {
-      const s = out.slots.sofa!;
-      const turned = p.rot % 2 === 1;
-      const n = turned ? s.h : s.w;
-      const seats = Array.from({ length: n }, (_, i) =>
-        turned ? { x: s.x, y: s.y + i } : { x: s.x + i, y: s.y },
-      );
-      const mid = Math.floor(n / 2);
-      out = { ...out, seats: [seats[mid]!, ...seats.filter((_, i) => i !== mid)] };
-    }
+    if (slot === 'sofa') out = withSofaSeats(out, p.rot);
+  }
+  // Designer luxury: a chandelier you haven't moved hangs over the table or
+  // the sofa (where they are now), a gallery wall goes on a wall you see.
+  for (const k of hangHome) {
+    const f = freeSpot(out, owned, k);
+    if (f) out.slots[k] = f;
   }
   // The other ones, each after the last (so none stands on another).
   const all = new Set([...owned, ...extras]);
@@ -622,4 +663,187 @@ export function withPlacements(
     if (f) out.slots[k] = f;
   }
   return out;
+}
+
+/** The plan with the sofa's seats along it as it stands (turned `rot`). */
+function withSofaSeats(plan: HomePlan, rot: number): HomePlan {
+  const s = plan.slots.sofa;
+  if (!s) return plan;
+  const turned = rot % 2 === 1;
+  const n = turned ? s.h : s.w;
+  const seats = Array.from({ length: n }, (_, i) =>
+    turned ? { x: s.x, y: s.y + i } : { x: s.x + i, y: s.y },
+  );
+  const mid = Math.floor(n / 2);
+  return { ...plan, seats: [seats[mid]!, ...seats.filter((_, i) => i !== mid)] };
+}
+
+/**
+ * Designer luxury round 3: a city's arrangement of the same flat, so ten
+ * luxury homes aren't one room recoloured. Each part picks a variant (0: as
+ * the flat is laid out); a variant that doesn't fit this home is left out.
+ */
+export interface Arrangement {
+  /** The sitting room: 1 along to the right, 2 turned round (the sofa by the wall, the TV facing it). */
+  living?: number;
+  /** The dining table elsewhere in its room (1–3; 3 turned). */
+  dining?: number;
+  /** The bedroom: 1 the bed and the wardrobe swapped round. */
+  bedroom?: number;
+  /** A reading corner: 1 the books and a palm by the console, 2 the books in the far corner. */
+  reading?: number;
+  /** Which wall you see the gallery goes on (0: the best). */
+  gallery?: number;
+}
+
+/** One thing moved: to a spot in its room (`at`: x, y, quarter turns), or along (dx, dy). */
+interface Move {
+  slot: string;
+  at?: [number, number, number];
+  dx?: number;
+  dy?: number;
+  /** Turned this way (moved along: as it faces now). */
+  rot?: number;
+}
+
+const LIVING: Move[][] = [
+  [],
+  [
+    { slot: 'console', at: [0, 3, 0] },
+    ...['sound', 'tv', 'gaming', 'rug', 'sofa'].map((slot) => ({ slot, dx: 1 })),
+  ],
+  // (Turned only end to end: a thing's footprint is kept, ./placement `placedSpot`.)
+  [
+    { slot: 'sofa', at: [1, 0, 0] },
+    { slot: 'tv', at: [1, 3, 2] },
+  ],
+];
+const DINING: Move[][] = [
+  [],
+  [{ slot: 'dining', dx: 0, dy: -1 }],
+  [{ slot: 'dining', dx: 0, dy: 2 }],
+  [{ slot: 'dining', dx: 0, dy: 1, rot: 1 }],
+];
+const BEDROOM: Move[][] = [
+  [],
+  [
+    { slot: 'wardrobe', at: [0, 0, 0] },
+    { slot: 'bed', at: [4, 0, 0] },
+  ],
+];
+const READING: Move[][] = [
+  [],
+  [
+    { slot: 'books', at: [5, 1, 3] },
+    { slot: 'plants', at: [5, 5, 0] },
+  ],
+  [
+    { slot: 'books', at: [5, 0, 0] },
+    { slot: 'plants', at: [0, 1, 0] },
+  ],
+];
+
+/** The room a slot stands in (its top-left tile). */
+const roomOf = (plan: HomePlan, s: Spot) =>
+  plan.rooms.find((r) => s.x >= r.x && s.x < r.x + r.w && s.y >= r.y && s.y < r.y + r.h);
+
+/** The way a slot faces as it stands (its rot, or what it's drawn facing). */
+function rotNow(plan: HomePlan, k: string, s: Spot & { rot?: number }): number {
+  if (typeof s.rot === 'number') return s.rot;
+  return (((Math.round(facingOf(plan, slotOf(k), s) / (Math.PI / 2)) % 4) + 4) % 4) as number;
+}
+
+/**
+ * A group of moves together, or null when any of them doesn't fit (each spot
+ * free, everything else still reachable, every one of them usable).
+ */
+function moveGroup(plan: HomePlan, owned: ReadonlySet<string>, moves: Move[]): HomePlan | null {
+  const live = moves.filter((m) => owned.has(m.slot) && plan.slots[m.slot]);
+  if (!live.length) return null;
+  // The ones still to move are lifted out while each goes in.
+  const lifted = { ...plan.slots };
+  for (const m of live) delete lifted[m.slot];
+  let cur: HomePlan = { ...plan, slots: lifted };
+  const placed: Record<string, Placement> = {};
+  for (const m of live) {
+    const base = plan.slots[m.slot]!;
+    const room = roomOf(plan, base);
+    const p: Placement = m.at
+      ? { x: (room?.x ?? 0) + m.at[0], y: (room?.y ?? 0) + m.at[1], rot: m.at[2] }
+      : {
+          x: base.x + (m.dx ?? 0),
+          y: base.y + (m.dy ?? 0),
+          rot: m.rot ?? rotNow(plan, m.slot, base),
+        };
+    cur = { ...cur, slots: { ...cur.slots, [m.slot]: base } };
+    const f = fitted(cur, owned, m.slot, p);
+    if (!f) return null;
+    cur = { ...cur, slots: { ...cur.slots, [m.slot]: f } };
+    placed[m.slot] = p;
+  }
+  // Every one of them, now all are in (each from where it stood, as withPlacements would).
+  for (const m of live) {
+    const was = { ...cur, slots: { ...cur.slots, [m.slot]: plan.slots[m.slot]! } };
+    const f = fitted(was, owned, m.slot, placed[m.slot]!);
+    if (!f) return null;
+    // (Used from a tile still free now all are in.)
+    cur = { ...cur, slots: { ...cur.slots, [m.slot]: f } };
+  }
+  if (placed.sofa) cur = withSofaSeats(cur, placed.sofa.rot);
+  return cur;
+}
+
+/** The plan in a city's arrangement (the same object when nothing changes). */
+export function arrange(plan: HomePlan, owned: ReadonlySet<string>, a: Arrangement): HomePlan {
+  // A chandelier and a gallery wall are left out while things move: they're
+  // hung (by withPlacements) over wherever the table and the sofa end up, on
+  // whichever wall is then in view.
+  const aside = [...(plan.hanging ?? []), ...(plan.showcase ?? [])];
+  const slots = { ...plan.slots };
+  for (const k of aside) delete slots[k];
+  const start: HomePlan = { ...plan, slots };
+  let out = start;
+  const parts: [Move[][], number | undefined][] = [
+    [BEDROOM, a.bedroom],
+    [LIVING, a.living],
+    [DINING, a.dining],
+    [READING, a.reading],
+  ];
+  for (const [list, v] of parts) {
+    const moves = v ? list[v % list.length] : undefined;
+    if (!moves?.length) continue;
+    out = moveGroup(out, owned, moves) ?? out;
+  }
+  if (out === start && !a.gallery) return plan;
+  const back = { ...out.slots };
+  for (const k of aside) if (plan.slots[k]) back[k] = plan.slots[k];
+  return { ...out, slots: back, ...(a.gallery ? { galleryPick: a.gallery } : {}) };
+}
+
+/** Each city's arrangement of a luxury home (a home anywhere else: from its name). */
+const CITY_ARRANGEMENT: Record<string, Arrangement> = {
+  lagos: { living: 0, dining: 1, bedroom: 0, reading: 1, gallery: 0 },
+  nairobi: { living: 2, dining: 0, bedroom: 1, reading: 0, gallery: 1 },
+  accra: { living: 1, dining: 2, bedroom: 0, reading: 2, gallery: 0 },
+  freetown: { living: 0, dining: 3, bedroom: 1, reading: 1, gallery: 2 },
+  kigali: { living: 2, dining: 1, bedroom: 0, reading: 2, gallery: 1 },
+  johannesburg: { living: 1, dining: 0, bedroom: 1, reading: 0, gallery: 2 },
+  cairo: { living: 0, dining: 2, bedroom: 1, reading: 2, gallery: 1 },
+  dubai: { living: 2, dining: 3, bedroom: 0, reading: 1, gallery: 0 },
+  london: { living: 1, dining: 1, bedroom: 1, reading: 2, gallery: 0 },
+  'san-francisco': { living: 2, dining: 2, bedroom: 1, reading: 0, gallery: 2 },
+};
+
+export function arrangementFor(city: string): Arrangement {
+  const hit = CITY_ARRANGEMENT[city];
+  if (hit) return hit;
+  let h = 0;
+  for (const c of city) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return {
+    living: h % 3,
+    dining: (h >> 2) % 4,
+    bedroom: (h >> 4) % 2,
+    reading: (h >> 5) % 3,
+    gallery: (h >> 7) % 3,
+  };
 }
