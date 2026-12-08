@@ -1,31 +1,25 @@
 /**
- * The day's approval queue: one GitHub issue with each character's pictures,
- * story and a caption per platform. Ticking a box approves that post; the
- * posting step (once the accounts exist) only posts ticked ones.
+ * The day's approval queue: one GitHub issue with the post (the video, or the
+ * photos), its caption for each platform, and a box to tick for each. At
+ * 1 pm UK time the posting job posts only what's ticked; a comment asking for
+ * changes holds the post back.
  */
-import type { DayPlan } from './brain.js';
-import type { Captured } from './capture.js';
-import { PLATFORMS, type Platform } from './personas.js';
+import type { Captions } from './captions.js';
+import type { Persona } from './personas.js';
+import type { PostMedia } from './post.js';
 
-const PLATFORM_NAME: Record<Platform, string> = {
-  x: 'X',
-  linkedin: 'LinkedIn',
-  instagram: 'Instagram',
-};
+export const PLATFORMS = ['instagram', 'x'] as const;
+export type Platform = (typeof PLATFORMS)[number];
 
-const ROLE_NAME = { founder: 'Founder', investor: 'Investor', banker: 'Banker' } as const;
+const NAME: Record<Platform, string> = { instagram: 'Instagram', x: 'X' };
 
-/** The approval line for one post; the posting step looks for it ticked. */
-export const approvalLine = (role: DayPlan['role'], platform: Platform, checked = false) =>
-  `- [${checked ? 'x' : ' '}] Approve ${ROLE_NAME[role]} on ${PLATFORM_NAME[platform]}`;
+/** The approval line for one platform; the posting job looks for it ticked. */
+export const approvalLine = (platform: Platform, checked = false) =>
+  `- [${checked ? 'x' : ' '}] Approve for ${NAME[platform]}`;
 
-/** Which posts are approved in an issue body: role → platforms. */
-export function approved(body: string): Partial<Record<DayPlan['role'], Platform[]>> {
-  const out: Partial<Record<DayPlan['role'], Platform[]>> = {};
-  for (const role of Object.keys(ROLE_NAME) as DayPlan['role'][])
-    for (const p of PLATFORMS)
-      if (body.includes(approvalLine(role, p, true))) (out[role] ??= []).push(p);
-  return out;
+/** Which platforms an issue body approves. */
+export function approved(body: string): Platform[] {
+  return PLATFORMS.filter((p) => body.includes(approvalLine(p, true)));
 }
 
 const quote = (text: string) =>
@@ -34,48 +28,44 @@ const quote = (text: string) =>
     .map((l) => `> ${l}`)
     .join('\n');
 
-export function issueTitle(day: number, date: string) {
-  return `Showcase drafts · Day ${day} (${date})`;
+export function issueTitle(day: number, date: string, persona: Persona) {
+  return `Today's post · Day ${day} · ${persona.name} (${date})`;
 }
 
 export function issueBody(
   day: number,
-  entries: { plan: DayPlan; media: Captured }[],
+  persona: Persona,
+  media: PostMedia,
+  captions: Captions,
   mediaBase: string,
 ): string {
   const url = (file: string) => `${mediaBase}/${file}`;
-  const parts = [
-    `The showcase characters played day ${day}. Tick a box to approve that post; leave it unticked to skip it. Close the issue when you're done.`,
-  ];
-  for (const { plan, media } of entries) {
-    const clip = media.clip
-      ? media.preview
-        ? `<a href="${url(media.clip)}"><img src="${url(media.preview)}" width="280" alt="${plan.name}'s clip (preview)"></a>\n\n**[Download the clip (MP4)](${url(media.clip)})**`
-        : `**[Download the clip (MP4)](${url(media.clip)})**`
-      : '_No clip today (the recording failed); pictures only._';
-    const pics = Object.values(media.shots)
-      .map((f) => `<img src="${url(f)}" width="120" alt="${plan.name}: ${f}">`)
-      .join(' ');
-    parts.push(
-      [
-        `## ${ROLE_NAME[plan.role]} · ${plan.name}`,
-        clip,
-        pics ? `<details><summary>Pictures</summary>\n\n${pics}\n\n</details>` : '',
-        `**Today:** ${plan.story}`,
-        ...PLATFORMS.map((p) => `**${PLATFORM_NAME[p]}**\n\n${quote(plan.captions[p])}`),
-        PLATFORMS.map((p) => approvalLine(plan.role, p)).join('\n'),
-        `<details><summary>Moves (${plan.moves.filter((m) => m.ok).length} of ${plan.moves.length} worked · ${plan.playedBy})</summary>\n\n${
-          plan.moves
+  const shown =
+    media.format === 'video' && media.video
+      ? [
+          media.preview
+            ? `<a href="${url(media.video)}"><img src="${url(media.preview)}" width="270" alt="${persona.name}'s video (preview)"></a>`
+            : '',
+          `**[Download the video (MP4, 4:5)](${url(media.video)})**`,
+        ]
+      : [
+          media.photos
             .map(
-              (m) =>
-                `- ${m.ok ? '✅' : '❌'} \`${String((m.command as { type?: string })?.type)}\`: ${m.why}${m.ok ? '' : ` (${m.outcome})`}`,
+              (f) =>
+                `<a href="${url(f)}"><img src="${url(f)}" width="200" alt="${persona.name}: ${f}"></a>`,
             )
-            .join('\n') || '- No moves.'
-        }\n\n</details>`,
-      ]
-        .filter(Boolean)
-        .join('\n\n'),
-    );
-  }
-  return parts.join('\n\n---\n\n');
+            .join(' '),
+          `${media.photos.length} photos (4:5). Tap one for full size.`,
+        ];
+  return [
+    `**Day ${day} · ${persona.name}** · ${persona.role} in ${persona.city} · ${media.format === 'video' ? 'Video' : 'Photo carousel'} · ${media.experience}`,
+    ...shown.filter(Boolean),
+    `### Instagram\n\n${quote(captions.instagram)}`,
+    `### X\n\n${quote(captions.x)}`,
+    `### Approve\n\nTick to post at 1 pm UK time. Want changes? Leave a comment instead, and it won't be posted.\n\n${PLATFORMS.map((p) => approvalLine(p)).join('\n')}`,
+    `<details><summary>What happened in the game</summary>\n\n${[
+      ...Object.entries(media.facts).map(([k, v]) => `- ${k}: ${v}`),
+      ...media.events.map((e) => `- life event: ${e.event} → ${e.choice || 'decided later'}`),
+    ].join('\n')}\n\n</details>`,
+  ].join('\n\n');
 }

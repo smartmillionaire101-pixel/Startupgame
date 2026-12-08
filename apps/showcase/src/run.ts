@@ -21,8 +21,10 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { playScripted, playWithClaude, type DayPlan } from './brain.js';
-import { capture, type Captured } from './capture.js';
+import { playScripted, playWithClaude, type DayPlan as Played } from './brain.js';
+import { plainCaptions, writeCaptions, type Captions } from './captions.js';
+import { planDay, remember, type PlanMemory } from './plan.js';
+import { makePost, type PostMedia } from './post.js';
 import { GameClient } from './game.js';
 import { issueBody, issueTitle } from './issue.js';
 import { PERSONAS, type Persona, type Role } from './personas.js';
@@ -33,6 +35,8 @@ export interface ShowcaseState {
   agents: Partial<Record<Role, { userId: string }>>;
   /** Each character's story from its last day. */
   last: Partial<Record<Role, string>>;
+  /** What the daily plan remembers (the experiences already shown). */
+  plan: PlanMemory;
 }
 
 const arg = (name: string, fallback?: string) => {
@@ -109,29 +113,37 @@ async function main() {
   const statePath = join(dataDir, 'state.json');
   const state: ShowcaseState = existsSync(statePath)
     ? JSON.parse(readFileSync(statePath, 'utf8'))
-    : { day: 0, agents: {}, last: {} };
-  const day = state.day + 1;
+    : { day: 0, agents: {}, last: {}, plan: { shown: [] } };
+  state.plan ??= { shown: [] };
+  const day = Number(arg('day', String(state.day + 1)));
   const date = new Date().toISOString().slice(0, 10);
   const dayDir = `days/day-${String(day).padStart(3, '0')}`;
   const outDir = join(dataDir, dayDir);
+  mkdirSync(outDir, { recursive: true });
   const mediaBase = (arg('media-base') ?? '.').replace(/\/$/, '');
+  const plan = planDay(day, state.plan);
+  const poster = PERSONAS.find((p) => p.role === plan.role)!;
 
   const dbPath = join(dataDir, 'showcase.db');
   const known = Object.values(state.agents).map((a) => a!.userId);
   const tokens = known.length ? mintSessions(dbPath, known) : {};
 
   const server = startServer(dbPath, port);
-  const entries: { plan: DayPlan; media: Captured }[] = [];
+  let media: PostMedia;
+  let captions: Captions;
   try {
     await waitFor(base);
     const claude = process.env.ANTHROPIC_API_KEY ? new Anthropic({ maxRetries: 3 }) : null;
     console.log(
-      `Showcase day ${day}: ${claude ? `Claude (${model})` : 'scripted stand-in (no ANTHROPIC_API_KEY)'}`,
+      `Showcase day ${day}: ${poster.name} posts a ${plan.format === 'video' ? 'video' : 'photo carousel'}. ` +
+        `${claude ? `Claude (${model}) plays.` : 'Scripted stand-in plays (no ANTHROPIC_API_KEY).'}`,
     );
 
+    // Everyone lives their day, so all three stories move on.
+    const sessions: Partial<Record<Role, GameClient>> = {};
     for (const persona of PERSONAS) {
-      let game: GameClient;
       const saved = state.agents[persona.role];
+      let game: GameClient;
       if (saved && tokens[saved.userId]) game = new GameClient(base, tokens[saved.userId]!);
       else {
         const made = await create(base, persona);
@@ -139,36 +151,51 @@ async function main() {
         game = made.game;
         console.log(`Created ${persona.name} (${made.userId}).`);
       }
+      sessions[persona.role] = game;
       const ctx = { day, yesterday: state.last[persona.role] };
-      let plan: DayPlan;
       try {
-        plan = claude
+        const played: Played = claude
           ? await playWithClaude(claude, model, game, persona, ctx)
           : await playScripted(game, persona, ctx);
+        state.last[persona.role] = played.story;
+        console.log(`${persona.name}: ${played.story}`);
       } catch (err) {
-        // One character's bad day shouldn't lose the others'.
+        // One character's bad day shouldn't lose the post.
         console.error(`${persona.name}: ${(err as Error).message}`);
-        continue;
       }
-      const media = await capture(base, game.token, persona, plan.shots, outDir);
-      entries.push({ plan, media });
-      state.last[persona.role] = plan.story;
-      console.log(`${persona.name}: ${plan.story}`);
     }
+
+    // The day's post, from the character whose turn it is.
+    media = await makePost({
+      base,
+      token: sessions[plan.role]!.token,
+      persona: poster,
+      plan,
+      outDir,
+    });
+    captions = claude
+      ? await writeCaptions(claude, model, poster, media, state.last[plan.role]).catch((err) => {
+          console.error(`Captions: ${(err as Error).message}; using plain ones.`);
+          return plainCaptions(poster, media);
+        })
+      : plainCaptions(poster, media);
   } finally {
     await stopServer(server);
   }
 
-  if (entries.length === 0) throw new Error('No character finished the day.');
   state.day = day;
-  writeFileSync(join(outDir, 'plan.json'), JSON.stringify(entries, null, 2));
+  state.plan = remember(state.plan, media.experience);
+  writeFileSync(
+    join(outDir, 'post.json'),
+    JSON.stringify({ day, date, role: plan.role, ...media, captions }, null, 2),
+  );
   writeFileSync(
     join(outDir, 'issue.md'),
-    issueBody(day, entries, mediaBase === '.' ? '.' : `${mediaBase}/${dayDir}`),
+    issueBody(day, poster, media, captions, mediaBase === '.' ? '.' : `${mediaBase}/${dayDir}`),
   );
-  writeFileSync(join(outDir, 'title.txt'), issueTitle(day, date));
+  writeFileSync(join(outDir, 'title.txt'), issueTitle(day, date, poster));
   writeFileSync(statePath, JSON.stringify(state, null, 2));
-  console.log(`Wrote ${dayDir} (${entries.length} of ${PERSONAS.length} characters).`);
+  console.log(`Wrote ${dayDir}: ${media.format} of ${media.experience} by ${poster.name}.`);
 }
 
 main().catch((err) => {

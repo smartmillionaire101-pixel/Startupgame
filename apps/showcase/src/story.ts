@@ -279,6 +279,21 @@ export class Story {
     });
   }
 
+  /** A bookmark in the film (to cut back to with rewind()). */
+  mark() {
+    return { frame: this.frame, photos: this.photos.length };
+  }
+
+  /** Cut the film (and photos) back to a bookmark: a scene that didn't work out leaves nothing behind. */
+  rewind(to: { frame: number; photos: number }) {
+    for (let f = to.frame; f < this.frame; f++)
+      rmSync(join(this.framesDir, `${String(f).padStart(5, '0')}.jpg`), { force: true });
+    for (const file of this.photos.splice(to.photos))
+      rmSync(join(this.outDir, file), { force: true });
+    this.frame = to.frame;
+    this.finger = null;
+  }
+
   /** A sharp photo of the screen as it is now (for a photo carousel). */
   async still(label: string) {
     const file = `${this.name}-photo-${String(this.photos.length + 1).padStart(2, '0')}-${label}.jpg`;

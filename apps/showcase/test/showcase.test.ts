@@ -1,23 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { commandSchema } from '@runway/engine';
-import { finishFrom, type DayPlan } from '../src/brain.js';
-import { approvalLine, approved, issueBody } from '../src/issue.js';
+import { finishFrom } from '../src/brain.js';
+import { AI_TAG, tidy } from '../src/captions.js';
+import { PLATFORMS as POST_PLATFORMS, approvalLine, approved, issueBody } from '../src/issue.js';
+import { planDay, remember } from '../src/plan.js';
+import { pickPhotos, type PostMedia } from '../src/post.js';
 import { PERSONAS, PLATFORMS } from '../src/personas.js';
 import { section, sectionIndex, trim } from '../src/trim.js';
 
 const founder = PERSONAS.find((p) => p.role === 'founder')!;
-
-const plan = (over: Partial<DayPlan> = {}): DayPlan => ({
-  role: 'founder',
-  name: founder.name,
-  story: 'Shipped payroll exports.',
-  highlights: ['Shipped'],
-  shots: ['work'],
-  captions: { x: 'x post', linkedin: 'li post', instagram: 'ig post' },
-  moves: [{ command: { type: 'company.build' }, why: 'Ship', ok: true, outcome: 'done' }],
-  playedBy: 'test',
-  ...over,
-});
 
 describe('showcase characters', () => {
   it('sign up with valid commands, each in its city', () => {
@@ -70,33 +61,85 @@ describe("an agent's finished day", () => {
 });
 
 describe('the approval issue', () => {
-  it('leads with the clip and has one unticked box per platform', () => {
-    const body = issueBody(
-      3,
-      [
-        {
-          plan: plan(),
-          media: {
-            clip: 'founder-clip.mp4',
-            preview: 'founder-preview.gif',
-            shots: { work: 'founder-work.jpg' },
-          },
-        },
-      ],
-      'https://example.test/days/day-003',
-    );
-    expect(body.indexOf('founder-preview.gif')).toBeLessThan(body.indexOf('founder-work.jpg'));
-    expect(body).toContain('https://example.test/days/day-003/founder-clip.mp4');
-    for (const p of PLATFORMS) expect(body).toContain(approvalLine('founder', p));
-    expect(approved(body)).toEqual({});
+  const media: PostMedia = {
+    format: 'video',
+    video: 'day-003-founder-clip.mp4',
+    preview: 'day-003-founder-preview.gif',
+    photos: [],
+    experience: 'a night out',
+    scene: 'night-out',
+    facts: { place: 'Fillmore Street Social', ride: 'Cycle' },
+    events: [{ event: 'A gym opens nearby', choice: 'Try one class' }],
+  };
+  const captions = tidy({ instagram: 'IG words', x: 'X words' });
+
+  it('leads with the video and has one unticked box per platform', () => {
+    const body = issueBody(3, founder, media, captions, 'https://example.test/days/day-003');
+    expect(body.indexOf('preview.gif')).toBeLessThan(body.indexOf('### Instagram'));
+    expect(body).toContain('https://example.test/days/day-003/day-003-founder-clip.mp4');
+    for (const p of POST_PLATFORMS) expect(body).toContain(approvalLine(p));
+    expect(body).toContain('A gym opens nearby → Try one class');
+    expect(approved(body)).toEqual([]);
   });
 
-  it('reads back which posts were ticked', () => {
-    const body = [
-      approvalLine('founder', 'x', true),
-      approvalLine('founder', 'linkedin'),
-      approvalLine('banker', 'instagram', true),
-    ].join('\n');
-    expect(approved(body)).toEqual({ founder: ['x'], banker: ['instagram'] });
+  it('shows every photo of a carousel', () => {
+    const body = issueBody(
+      4,
+      founder,
+      { ...media, format: 'photos', video: undefined, photos: ['a.jpg', 'b.jpg'] },
+      captions,
+      '.',
+    );
+    expect(body).toContain('./a.jpg');
+    expect(body).toContain('2 photos');
+  });
+
+  it('reads back which platforms were ticked', () => {
+    expect(approved([approvalLine('instagram', true), approvalLine('x')].join('\n'))).toEqual([
+      'instagram',
+    ]);
+  });
+});
+
+describe('captions', () => {
+  it('always carry the AI tag and keep X within 280 characters', () => {
+    const c = tidy({ instagram: 'Hello', x: 'y'.repeat(400) });
+    expect(c.instagram.endsWith(AI_TAG)).toBe(true);
+    expect(c.x.endsWith(AI_TAG)).toBe(true);
+    expect(c.x.length).toBeLessThanOrEqual(280);
+  });
+});
+
+describe('the daily plan', () => {
+  it('takes turns: Maya, Sarah, Omar; video, then photos', () => {
+    const days = [1, 2, 3, 4].map((d) => planDay(d, { shown: [] }));
+    expect(days.map((d) => d.role)).toEqual(['founder', 'investor', 'banker', 'founder']);
+    expect(days.map((d) => d.format)).toEqual(['video', 'photos', 'video', 'photos']);
+  });
+
+  it('shows experiences not yet shown first, and starts again once all have been', () => {
+    const first = planDay(1, { shown: [] }).main[0]!.experience;
+    const next = planDay(4, remember({ shown: [] }, first)).main[0]!.experience;
+    expect(next).not.toBe(first);
+    let memory = { shown: [] as string[] };
+    for (const s of planDay(1, memory).main) memory = remember(memory, s.experience);
+    expect(memory.shown).toEqual([]);
+  });
+
+  it('builds a carousel from the city, the experience and the numbers', () => {
+    const photos = pickPhotos([
+      'm-photo-01-home.jpg',
+      'm-photo-02-city.jpg',
+      'm-photo-03-ride.jpg',
+      'm-photo-04-venue.jpg',
+      'm-photo-05-work.jpg',
+      'm-photo-06-numbers.jpg',
+    ]);
+    expect(photos).toEqual([
+      'm-photo-02-city.jpg',
+      'm-photo-03-ride.jpg',
+      'm-photo-04-venue.jpg',
+      'm-photo-06-numbers.jpg',
+    ]);
   });
 });
