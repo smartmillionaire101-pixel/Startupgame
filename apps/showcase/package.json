@@ -7,7 +7,8 @@
   "scripts": {
     "day": "tsx src/run.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "publish": "tsx src/publish.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

@@ -5,6 +5,7 @@ import { AI_TAG, tidy } from '../src/captions.js';
 import { PLATFORMS as POST_PLATFORMS, approvalLine, approved, issueBody } from '../src/issue.js';
 import { planDay, remember } from '../src/plan.js';
 import { pickPhotos, type PostMedia } from '../src/post.js';
+import { outcome } from '../src/publish.js';
 import { PERSONAS, PLATFORMS } from '../src/personas.js';
 import { section, sectionIndex, trim } from '../src/trim.js';
 
@@ -141,5 +142,19 @@ describe('the daily plan', () => {
       'm-photo-04-venue.jpg',
       'm-photo-06-numbers.jpg',
     ]);
+  });
+});
+
+describe('the 1 pm posting job', () => {
+  const body = [approvalLine('instagram', true), approvalLine('x')].join('\n');
+
+  it('posts nothing when nothing is ticked', () => {
+    expect(outcome(approvalLine('x'), {})).toContain('nothing was posted');
+  });
+
+  it('says when a ticked platform has no keys yet', () => {
+    const text = outcome(body, {});
+    expect(text).toContain('Approved for Instagram.');
+    expect(text).toContain("isn't switched on yet");
   });
 });

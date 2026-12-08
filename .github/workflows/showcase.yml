@@ -1,16 +1,18 @@
 name: Showcase day
 
-# Once a day the showcase characters (a founder, an investor and a banker)
-# play a day in their private world, record their clips and open an issue of
-# draft posts for approval. Nothing is posted anywhere: posting waits for the
-# accounts, and then only ticked posts go out.
+# Every morning the showcase characters (Maya, Sarah and Omar) play a day in
+# their private world, and the one whose turn it is makes the day's post (a
+# video or a photo carousel) with its Instagram and X captions. It arrives as
+# an issue to approve; the 1 pm UK job (showcase-post.yml) posts only what's
+# ticked.
 #
 # The world (its database), the characters' memory and the media live on the
 # showcase-data branch: one commit, replaced each day; media is kept 14 days.
 
 on:
   schedule:
-    - cron: '41 19 * * *'
+    # About 5:20 UTC: before 6:30 in the UK all year (GMT and BST).
+    - cron: '17 5 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -24,7 +26,7 @@ permissions:
 jobs:
   day:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 75
     env:
       DATA_BRANCH: showcase-data
     steps:
@@ -35,6 +37,7 @@ jobs:
           cache: npm
       - run: npx -y npm@11 ci
       - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg
       - run: npm run build -w @runway/web
 
       - name: Get the showcase world
@@ -76,6 +79,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           day_dir="showcase-data/days/$(ls showcase-data/days | sort | tail -n 1)"
-          gh issue create --repo "${{ github.repository }}" \
+          gh api "repos/${{ github.repository }}/labels" -f name=showcase -f color=0f766e >/dev/null 2>&1 || true
+          gh issue create --repo "${{ github.repository }}" --label showcase \
             --title "$(cat "$day_dir/title.txt")" \
             --body-file "$day_dir/issue.md"
