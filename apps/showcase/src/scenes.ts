@@ -91,7 +91,9 @@ async function closeSheets(ctx: SceneContext) {
   const { st, page } = ctx;
   for (let i = 0; i < 3; i++) {
     const close = page
-      .getByRole('button', { name: /^(✕|×|Close|Close panorama|Back to the map)$/ })
+      .getByRole('button', {
+        name: /^(✕|×|Close|Close panorama|Back to the map|Back|Done for today)$/,
+      })
       .filter({ visible: true })
       .last();
     if (!(await close.count())) return;
@@ -104,8 +106,9 @@ async function closeSheets(ctx: SceneContext) {
 async function goOut(ctx: SceneContext) {
   const { st, page } = ctx;
   const where = placesButton(page);
-  if (await where.count()) return;
   const out = button(page, /Go out/).filter({ visible: true });
+  // On the map already: its place list is there and there's no way out to go.
+  if ((await where.count()) && !(await out.count())) return;
   if (await out.count()) await st.tap(out, { lookMs: 200 });
   else await st.tap(button(nav(page), /^City/), { lookMs: 200 });
   // Stepping out is when city life finds you: if an event comes up while
@@ -341,6 +344,7 @@ export const interview: Scene = {
     await st.reveal(page.getByText('Best question you missed'), 1000);
     await st.hold(1800);
     await st.lift();
+    await closeSheets(ctx);
     return {
       customer: who?.[1]?.trim() ?? '',
       business: who?.[2]?.trim() ?? '',
@@ -357,6 +361,7 @@ export const dashboard: Scene = {
   roles: ['founder', 'investor', 'banker'],
   async run(ctx) {
     const { st, page, persona } = ctx;
+    await closeSheets(ctx);
     await st.tap(button(nav(page), new RegExp(`^${persona.workTab}`)), { lookMs: 200 });
     await st.hold(1600);
     await st.still('work');
@@ -368,7 +373,7 @@ export const dashboard: Scene = {
     await st.still('numbers');
     await st.lift();
     const cash = (await text(page.locator('[data-topbar-cash]').first())) || '';
-    return { cash };
+    return { wallet: cash };
   },
 };
 

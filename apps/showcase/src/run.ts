@@ -165,6 +165,10 @@ async function main() {
       }
     }
 
+    // Remember everyone now (new characters especially), so a post that
+    // fails below doesn't leave them unknown to tomorrow's run.
+    writeFileSync(statePath, JSON.stringify(state, null, 2));
+
     // The day's post, from the character whose turn it is.
     media = await makePost({
       base,
