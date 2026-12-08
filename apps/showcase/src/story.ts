@@ -116,6 +116,10 @@ function controlledClock() {
   }) as typeof clearTimeout;
 
   let frames = new Map<number, FrameRequestCallback>();
+  // The browser's own (for waiting until a frame has really been painted).
+  (window as unknown as { __scPaint: () => Promise<void> }).__scPaint = () =>
+    new Promise<void>((done) => realRaf(() => realRaf(() => done())));
+  const realRaf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (cb) => {
     const id = nextId++;
     frames.set(id, cb);
@@ -177,12 +181,16 @@ export class Story {
   private finger: { x: number; y: number } | null = null;
   private framesDir: string;
   private segments: Segment[] = [];
+  /** The photos taken with still(), in order. */
+  readonly photos: string[] = [];
 
   private constructor(
     readonly page: Page,
     private browser: Browser,
     private outDir: string,
     private name: string,
+    /** `video` films every frame; `photos` only moves time on and takes stills. */
+    readonly mode: 'video' | 'photos',
   ) {
     this.framesDir = join(outDir, `.frames-${name}`);
     rmSync(this.framesDir, { recursive: true, force: true });
@@ -196,6 +204,7 @@ export class Story {
     outDir: string;
     name: string;
     format?: Format;
+    mode?: 'video' | 'photos';
   }) {
     const { screen, scale } = FORMATS[opts.format ?? 'story'];
     mkdirSync(opts.outDir, { recursive: true });
@@ -213,7 +222,7 @@ export class Story {
       { name: 'rw_session', value: opts.token, domain: new URL(opts.base).hostname, path: '/' },
     ]);
     const page = await context.newPage();
-    return new Story(page, browser, opts.outDir, opts.name);
+    return new Story(page, browser, opts.outDir, opts.name, opts.mode ?? 'video');
   }
 
   /** Load the game (not filmed) and let the city draw; the clip starts after. */
@@ -243,9 +252,26 @@ export class Story {
     );
   }
 
-  /** Move on one frame and film it. */
+  /**
+   * Wait until the browser has painted (photo mode has no screenshot per
+   * frame to keep it in step; without this, 3D frames pile up and the next
+   * photo waits for all of them).
+   */
+  private async painted() {
+    await this.page.evaluate(() =>
+      (window as unknown as { __scPaint: () => Promise<void> }).__scPaint(),
+    );
+    await this.page.waitForTimeout(15);
+  }
+
+  /** Move on one frame and film it (in photo mode: just move on). */
   async shoot() {
     await this.step();
+    if (this.mode === 'photos') {
+      this.frame++;
+      await this.painted();
+      return;
+    }
     await this.page.screenshot({
       path: join(this.framesDir, `${String(this.frame++).padStart(5, '0')}.jpg`),
       type: 'jpeg',
@@ -253,8 +279,29 @@ export class Story {
     });
   }
 
+  /** A sharp photo of the screen as it is now (for a photo carousel). */
+  async still(label: string) {
+    const file = `${this.name}-photo-${String(this.photos.length + 1).padStart(2, '0')}-${label}.jpg`;
+    await this.page.screenshot({ path: join(this.outDir, file), type: 'jpeg', quality: 95 });
+    this.photos.push(file);
+    return file;
+  }
+
   /** Film this long. */
   async hold(ms: number) {
+    if (this.mode === 'photos') {
+      // No film: move on in bigger steps (fewer 3D frames to draw), letting
+      // the renderer keep up so the next photo isn't held up.
+      for (let t = 0; t < ms; t += FRAME_MS * 4) {
+        await this.page.evaluate(
+          (m) => (window as unknown as { __scStep: (x: number) => void }).__scStep(m),
+          FRAME_MS * 4,
+        );
+        this.frame += 4;
+        await this.painted();
+      }
+      return;
+    }
     for (let i = Math.round(ms / FRAME_MS); i > 0; i--) await this.shoot();
   }
 
@@ -517,6 +564,10 @@ export class Story {
    */
   async finish(music = MUSIC): Promise<{ joined: string; slides: string[] }> {
     await this.browser.close();
+    if (this.mode === 'photos') {
+      rmSync(this.framesDir, { recursive: true, force: true });
+      return { joined: '', slides: [] };
+    }
     const last = this.segments.at(-1);
     if (last && last.to === undefined) last.to = this.frame;
     const joined = `${this.name}-clip.mp4`;

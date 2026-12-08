@@ -17,6 +17,8 @@ export interface Persona {
   voice: string;
   /** The tab that holds their work in the game (Company, Portfolio, Bank). */
   workTab: string;
+  /** Their home city, as people would say it. */
+  city: string;
   /** The city they play in (matched against "name, country" from /api/meta). */
   market: RegExp;
   /** The sign-up command, minus the market (filled from /api/meta). */
@@ -32,6 +34,7 @@ export const PERSONAS: readonly Persona[] = [
     voice:
       'First person, candid build-in-public founder. Specific numbers, small wins and honest setbacks. Warm, a little wry, never hype.',
     workTab: 'Company',
+    city: 'San Francisco',
     market: /San Francisco/,
     setup: {
       type: 'player.create',
@@ -57,6 +60,7 @@ export const PERSONAS: readonly Persona[] = [
     voice:
       'First person angel investor. Shares what she looked for, why she passed or invested, and lessons on terms and valuation. Thoughtful, generous, direct.',
     workTab: 'Portfolio',
+    city: 'San Francisco',
     market: /San Francisco/,
     setup: {
       type: 'player.create',
@@ -76,6 +80,7 @@ export const PERSONAS: readonly Persona[] = [
     voice:
       'First person banker. Explains lending, capital and risk decisions in plain words, with the occasional dry joke. Calm and practical.',
     workTab: 'Bank',
+    city: 'Dubai',
     market: /Dubai/,
     setup: {
       type: 'player.create',
