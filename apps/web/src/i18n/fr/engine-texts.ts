@@ -302,6 +302,14 @@ export const engineTexts: Record<string, string> = {
     'Les banquiers préparent l’entrée en bourse de {company}. Vous pouvez être coté à partir du mois {month}.',
   '{company} is public. Your shares are worth more and you can sell them on the market after the lock-up (month {month}). Until you sell, it isn’t cash.':
     '{company} est cotée. Vos actions valent plus et vous pourrez les vendre en bourse après la période de blocage (mois {month}). Tant que vous ne vendez pas, ce n’est pas de l’argent.',
+  '{company} is public. Your shares are worth more and you can sell them on the market after a one-month lock-up. Until you sell, it isn’t cash.':
+    '{company} est cotée. Vos actions valent plus et vous pourrez les vendre en bourse après un mois de blocage. Tant que vous ne vendez pas, ce n’est pas de l’argent.',
+  'Your shares are locked up for 1 more month: early holders can’t sell straight after a listing.':
+    'Vos actions sont bloquées encore 1 mois : les premiers actionnaires ne peuvent pas vendre juste après l’entrée en bourse.',
+  'Your shares are locked up for {n} more months: early holders can’t sell straight after a listing.':
+    'Vos actions sont bloquées encore {n} mois : les premiers actionnaires ne peuvent pas vendre juste après l’entrée en bourse.',
+  'Update from your feedback. After your company lists on the stock market, your shares are locked up for one month instead of six, and if you are waiting out a lock-up now, it ends a month after your listing. Your shares and Money screens now say how long is left (“You can sell next month”) instead of a month number. Refresh to get it; your game is saved.':
+    'Mise à jour suite à vos retours. Après l’entrée en bourse de votre entreprise, vos actions sont bloquées un mois au lieu de six, et si vous attendez la fin d’un blocage, il se termine un mois après votre cotation. Vos écrans Actions et Argent indiquent maintenant le temps restant (« Vendables le mois prochain ») au lieu d’un numéro de mois. Actualisez pour en profiter ; votre partie est sauvegardée.',
   'Your {company} lock-up is over: you can sell shares on the market now.':
     'Votre période de blocage sur {company} est terminée : vous pouvez vendre vos actions en bourse.',
   'Order filled: {side} {n} {company} shares at {price}.':

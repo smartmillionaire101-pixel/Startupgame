@@ -18,6 +18,7 @@ import { CURRENCY_SYMBOL, type Currency } from '@runway/engine';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { amountInput, money, moneyCents, parseAmount, pct } from '../format';
 import { locale, t, tx } from '../i18n';
+import { lockupLabel } from './lockup';
 import { api } from '../api';
 import { useGame, useView } from '../store';
 import { Button, Card, ListRow, Pill, Segmented, Sparkline, Stat } from '../ui';
@@ -38,6 +39,7 @@ export interface StockListing {
   isFounder: boolean;
   yourShares: number;
   lockedUntil: number | null;
+  lockedMonths?: number | null;
   blackout?: string | null;
   /** Market liquidity: your block sale still working, if any. */
   block?: { left: number } | null;
@@ -852,7 +854,7 @@ export function CompanyAnalysis({
             n: x.yourShares.toLocaleString(),
             v: money(Math.round(x.yourShares * x.price), cur),
           })}{' '}
-          {x.lockedUntil !== null && t('Locked until month {n}.', { n: x.lockedUntil })}
+          {x.lockedUntil !== null && lockupLabel(x, '.')}
         </p>
       )}
       {children}

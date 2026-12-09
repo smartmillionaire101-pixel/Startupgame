@@ -46,7 +46,7 @@ import {
 import { fundCanInvest } from './lpfunds.js';
 import { distributeFund } from './funds.js';
 import { applyStarEvent } from './stars.js';
-import { feedbackOn, founderExitsOn, liquidityOn } from './releases.js';
+import { feedbackOn, founderExitsOn, liquidityOn, round8On } from './releases.js';
 import {
   applyFill,
   bookOf,
@@ -88,6 +88,8 @@ export const EXITS = {
     /** Share of the company sold to the public at listing, bps of post-listing shares. */
     floatBps: 1_500,
     lockupMonths: 6,
+    /** Round 8: the lock-up after a listing (player feedback: six months felt endless). */
+    lockupMonthsRound8: 1,
     /** Most the market moves a price in a month on noise alone. */
     noise: 0.06,
     /** How fast the price drifts back toward the model's value each month. */
@@ -705,7 +707,7 @@ export function listCompany(world: World, me: Player, c: Company, hint?: number)
   ct.lastPostMoney = Math.round(price * (fd + newShares));
   const lockups: Record<Id, number> = {};
   for (const h of Object.keys(ct.holdings))
-    if (world.players[h] && !world.players[h]!.ai) lockups[h] = m.month + EXITS.ipo.lockupMonths;
+    if (world.players[h] && !world.players[h]!.ai) lockups[h] = m.month + lockupMonths(world);
   Object.assign(ipo, {
     status: 'listed',
     listedMonth: m.month,
@@ -738,11 +740,13 @@ export function listCompany(world: World, me: Player, c: Company, hint?: number)
     notify(world, fid, {
       month: m.month,
       kind: 'deal',
-      text: `${c.name} is public. Your shares are worth more and you can sell them on the market after the lock-up (month ${m.month + EXITS.ipo.lockupMonths}). Until you sell, it isn’t cash.`,
+      text: round8On(world)
+        ? `${c.name} is public. Your shares are worth more and you can sell them on the market after a one-month lock-up. Until you sell, it isn’t cash.`
+        : `${c.name} is public. Your shares are worth more and you can sell them on the market after the lock-up (month ${m.month + EXITS.ipo.lockupMonths}). Until you sell, it isn’t cash.`,
     });
   }
   applyStarEvent(c.stars, 0.3);
-  return { price, raised, newShares, lockupUntil: m.month + EXITS.ipo.lockupMonths, by: me.id };
+  return { price, raised, newShares, lockupUntil: m.month + lockupMonths(world), by: me.id };
 }
 
 // ---------------------------------------------------------------- a stock market from day one
@@ -846,11 +850,15 @@ export function sellShares(
   const holderId = fund?.id ?? me.id;
   const holding = c.capTable.holdings[holderId];
   ensure(holding && holding.shares > 0, 'shares.none', 'You hold no shares in this company.');
-  const until = ipo.lockups?.[holderId] ?? 0;
+  const until = lockupEnd(world, ipo, holderId);
   ensure(
     m.month >= until,
     'shares.locked',
-    `Your shares are locked up until month ${until}: early holders can’t sell straight after a listing.`,
+    round8On(world)
+      ? until - m.month === 1
+        ? 'Your shares are locked up for 1 more month: early holders can’t sell straight after a listing.'
+        : `Your shares are locked up for ${until - m.month} more months: early holders can’t sell straight after a listing.`
+      : `Your shares are locked up until month ${until}: early holders can’t sell straight after a listing.`,
   );
   const asked = tranche ?? Math.floor((holding.shares * bps) / 10_000);
   ensure(asked > 0, 'shares.tiny', 'That is less than one share.');
@@ -916,6 +924,21 @@ const buyCost = (c: Company, shares: number) => {
   const gross = Math.round(shares * c.ipo!.price!);
   return gross + Math.round((gross * EXITS.ipo.brokerBps) / 10_000);
 };
+
+/** Months a holder is locked up after a listing. */
+export function lockupMonths(world: World): number {
+  return round8On(world) ? EXITS.ipo.lockupMonthsRound8 : EXITS.ipo.lockupMonths;
+}
+
+/**
+ * The month a holder's lock-up ends. Round 8 cuts lock-ups set before it to
+ * a month after the listing, so no one waits out the old six months.
+ */
+export function lockupEnd(world: World, ipo: NonNullable<Company['ipo']>, holderId: Id): number {
+  const until = ipo.lockups?.[holderId] ?? 0;
+  if (!until || !round8On(world) || ipo.listedMonth === undefined) return until;
+  return Math.min(until, ipo.listedMonth + EXITS.ipo.lockupMonthsRound8);
+}
 
 /** `shares.buy`: buy about `amount` (company currency) of shares from the public float. */
 export function buyShares(
@@ -1030,8 +1053,8 @@ export function settlePublicMarket(world: World, marketId: string, month: number
     c.capTable.lastPrice = next;
     c.capTable.lastPostMoney = Math.round(next * fd);
     if (c.ipo.lockups)
-      for (const [pid, until] of Object.entries(c.ipo.lockups))
-        if (until === month)
+      for (const pid of Object.keys(c.ipo.lockups))
+        if (lockupEnd(world, c.ipo, pid) === month)
           notify(world, pid, {
             month,
             kind: 'deal',
@@ -1075,7 +1098,12 @@ export function publicMarketView(world: World, p: Player, now?: number) {
         yourShares: mine,
         yourValue: Math.round(mine * price),
         yourCost: ipo.basis?.[p.id] ?? 0,
-        lockedUntil: (ipo.lockups?.[p.id] ?? 0) > m.month ? ipo.lockups![p.id]! : null,
+        lockedUntil: lockupEnd(world, ipo, p.id) > m.month ? lockupEnd(world, ipo, p.id) : null,
+        /** Round 8: months of lock-up left (screens say this, not the month number). */
+        lockedMonths:
+          round8On(world) && lockupEnd(world, ipo, p.id) > m.month
+            ? lockupEnd(world, ipo, p.id) - m.month
+            : null,
         isFounder: c.founderIds.includes(p.id),
         brokerBps: EXITS.ipo.brokerBps,
         // Round 7: the analysis is fetched when the company opens (stocks.ts stockAnalysisFor).
@@ -1174,7 +1202,7 @@ export function exitOptionsView(world: World, p: Player) {
           bankerFee: bankerFee(world, c),
           prepMonths: EXITS.ipo.prepMonths,
           floatBps: EXITS.ipo.floatBps,
-          lockupMonths: EXITS.ipo.lockupMonths,
+          lockupMonths: lockupMonths(world),
           bankersPrice: round2(listingPrice(world, c)),
           month: m.month,
         },

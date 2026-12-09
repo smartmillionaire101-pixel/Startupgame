@@ -41,6 +41,8 @@ export const capital: Record<string, string> = {
     'Seul l’argent sur vos comptes se dépense. Les actions sont évaluées au dernier tour ou au cours de Bourse ; elles ne deviennent de l’argent que quand vous les vendez, et le prix peut baisser d’ici là.',
   'You can sell': 'Vendables',
   'Locked until month {n}': 'Bloquées jusqu’au mois {n}',
+  'You can sell next month': 'Vendables le mois prochain',
+  'You can sell in {n} months': 'Vendables dans {n} mois',
   'Private: no buyer yet': 'Non cotées : pas encore d’acheteur',
   'Realised so far': 'Réalisé à ce jour',
   '{cash} received from selling shares; {gain} of it gain, {tax} paid in tax.':

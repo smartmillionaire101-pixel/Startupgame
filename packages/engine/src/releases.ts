@@ -217,6 +217,15 @@ export const LIQUIDITY_NOTE = 'release-2026-12-03-market-liquidity';
  */
 export const DESIGNER_LUXURY_NOTE = 'release-2026-12-07-designer-luxury';
 
+/**
+ * Feedback round 8 (player voice note: "it's saying that shares of the
+ * company will not start trading till 442 months ... One or two months, I
+ * understand"). After a listing, founders and players are locked up for one
+ * month instead of six (lock-ups already set are cut to a month after the
+ * listing), and every screen says how long is left rather than a month number.
+ */
+export const ROUND8_NOTE = 'release-2026-12-09-feedback-round8';
+
 /** Every behaviour-switching note, oldest first. */
 export const RELEASES = [
   JOURNEY_EVENTS_NOTE,
@@ -237,6 +246,7 @@ export const RELEASES = [
   FOUNDER_EXITS_NOTE,
   LIQUIDITY_NOTE,
   DESIGNER_LUXURY_NOTE,
+  ROUND8_NOTE,
 ] as const;
 
 /** Is `note` (or any later release note) in this world's log? */
@@ -263,3 +273,4 @@ export const branchesOn = (w: World): boolean => releaseOn(w, BRANCHES_NOTE);
 export const founderExitsOn = (w: World): boolean => releaseOn(w, FOUNDER_EXITS_NOTE);
 export const liquidityOn = (w: World): boolean => releaseOn(w, LIQUIDITY_NOTE);
 export const designerLuxuryOn = (w: World): boolean => releaseOn(w, DESIGNER_LUXURY_NOTE);
+export const round8On = (w: World): boolean => releaseOn(w, ROUND8_NOTE);
