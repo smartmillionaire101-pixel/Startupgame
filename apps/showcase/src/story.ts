@@ -70,7 +70,7 @@ const OVERLAY_CSS = `
  * the timers that fall due, then one animation frame, and moves every CSS
  * animation and transition on by the same amount.
  */
-function controlledClock() {
+export function controlledClock() {
   for (const key of ['runway.gestureHint', 'runway.landingSeen'])
     try {
       localStorage.setItem(key, '1');
@@ -168,7 +168,7 @@ function controlledClock() {
 }
 
 /** Browser flags: the 3D city draws in software (no GPU); these make it faster. */
-const RECORDING_ARGS = [
+export const RECORDING_ARGS = [
   '--use-gl=angle',
   '--use-angle=swiftshader',
   '--enable-gpu-rasterization',
