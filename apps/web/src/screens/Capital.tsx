@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 import type { Command, PlayerView } from '@runway/engine';
 import { money, moneyCents, parseAmount, pct } from '../format';
 import { t, tx } from '../i18n';
+import { lockupLabel } from './lockup';
 import { useView } from '../store';
 import { Bar, Button, Card, Empty, Field, ListRow, Pill, Segmented, Stat } from '../ui';
 import { FoundCompany } from './Me';
@@ -84,7 +85,7 @@ export function WealthCard({ compact }: { compact?: boolean }) {
                   {x.kind === 'sellable'
                     ? t('You can sell')
                     : x.kind === 'locked'
-                      ? t('Locked until month {n}', { n: x.lockedUntil ?? 0 })
+                      ? lockupLabel(x)
                       : x.secondary
                         ? x.secondary.blocked
                           ? t('Secondary: not this month')

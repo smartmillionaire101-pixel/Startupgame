@@ -3,7 +3,9 @@
  * game plays. Bump `id` for each new note; the engine sends each id once.
  *
  * Logging a note is also a switch (see the engine's releases.ts): this one
- * turns on designer luxury (the interior designer fits every plan to your
+ * turns on round 8 (a one-month lock-up after a listing, lock-ups already
+ * set cut to a month, and screens that say how long is left) and, being
+ * later, designer luxury (the interior designer fits every plan to your
  * cash or draws up the full budget on instalments, a Designer tier of
  * furniture, richer floors and walls, more decor, and a nudge to a bigger
  * home) and, being later, market liquidity (AI market makers and investors quote a bid and
@@ -44,19 +46,13 @@
  * events, Founder Journey 5 (exits) and 4a (decision events and visible
  * rivals) for new worlds.
  */
-import { DESIGNER_LUXURY_NOTE } from '@runway/engine';
+import { ROUND8_NOTE } from '@runway/engine';
 
 export const RELEASE_NOTE = {
-  id: DESIGNER_LUXURY_NOTE,
+  id: ROUND8_NOTE,
   text:
-    'Update from your feedback. Sell your company from Company → Sell: bids from big groups, ' +
-    'strategic buyers and private equity, and strong companies get offers out of the blue. ' +
-    'Companies you acquire stay yours to run. Money you put in is now a loan (Money → Finance → ' +
-    '“Repay me”). From Series A you can sell up to 30% of your shares a year, and valuations weigh ' +
-    'growth and your last round. Every listed company has a bid and an ask. At home, the designer ' +
-    'now fits any budget to the cash you have, or does No expense spared in full on instalments: ' +
-    'a 20% deposit, the rest monthly (see it in the Bank app, pay off early any time). There is a ' +
-    'new Designer range (velvet, marble, chandeliers, gallery walls), herringbone floors, ' +
-    'panelling and jewel-tone walls, and more decor at the top budgets. Guests get their own seat. ' +
-    'Refresh to get it; your game is saved.',
+    'Update from your feedback. After your company lists on the stock market, your shares are ' +
+    'locked up for one month instead of six, and if you are waiting out a lock-up now, it ends a ' +
+    'month after your listing. Your shares and Money screens now say how long is left (“You can ' +
+    'sell next month”) instead of a month number. Refresh to get it; your game is saved.',
 } as const;

@@ -9,6 +9,7 @@ import { CURRENCY_SYMBOL, fillPlan, sharesForAmount, type Currency } from '@runw
 import { useState } from 'react';
 import { money, pct } from '../format';
 import { locale, t, tx } from '../i18n';
+import { lockupLabel } from './lockup';
 import { useView } from '../store';
 import { Button, Card, Pill, Segmented } from '../ui';
 import { sharePrice as wholePrice, type StockListing } from './Stocks';
@@ -271,7 +272,7 @@ export function SellBox({
   if (x.lockedUntil !== null)
     return (
       <Card title={t('Sell {name}', { name: x.name })}>
-        <p className="small muted">{t('Locked until month {n}.', { n: x.lockedUntil })}</p>
+        <p className="small muted">{lockupLabel(x, '.')}</p>
       </Card>
     );
   const shares = Math.floor((held * bps) / 10_000);

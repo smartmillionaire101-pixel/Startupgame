@@ -16,7 +16,8 @@ import {
   secondaryCap,
   secondaryPrice,
 } from './exits.js';
-import { founderExitsOn } from './releases.js';
+import { lockupEnd } from './exits.js';
+import { founderExitsOn, round8On } from './releases.js';
 import type { Player, World } from './types.js';
 
 export type ShareKind = 'private' | 'locked' | 'sellable';
@@ -39,6 +40,8 @@ export function wealthView(world: World, p: Player) {
     price: number;
     currency: string;
     lockedUntil: number | null;
+    /** Round 8: months of lock-up left, when locked (screens say this, not the month). */
+    lockedMonths?: number | null;
     /**
      * Founder exits: your own private company's secondary, so the mark and a
      * sale agree: the price a buyer pays per share (company currency), its
@@ -64,7 +67,7 @@ export function wealthView(world: World, p: Player) {
     const listed = c.ipo?.status === 'listed';
     const price = listed ? (c.ipo!.price ?? 0) : referencePrice(c);
     const shares = h?.shares ?? 0;
-    const lockedUntil = listed ? (c.ipo!.lockups?.[p.id] ?? 0) : 0;
+    const lockedUntil = listed ? lockupEnd(world, c.ipo!, p.id) : 0;
     const kind: ShareKind = !listed ? 'private' : lockedUntil > m.month ? 'locked' : 'sellable';
     items.push({
       companyId: c.id,
@@ -76,6 +79,9 @@ export function wealthView(world: World, p: Player) {
       price: Math.round(price * 100) / 100,
       currency: m.data.currency,
       lockedUntil: kind === 'locked' ? lockedUntil : null,
+      ...(round8On(world)
+        ? { lockedMonths: kind === 'locked' ? lockedUntil - m.month : null }
+        : {}),
       ...(founderExitsOn(world) && !listed && c.founderIds.includes(p.id) && price > 0 && shares > 0
         ? {
             secondary: (() => {

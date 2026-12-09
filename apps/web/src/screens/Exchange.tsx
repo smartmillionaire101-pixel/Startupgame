@@ -10,6 +10,7 @@ import type { PlayerView } from '@runway/engine';
 import { useState } from 'react';
 import { money, parseAmount, pct } from '../format';
 import { t, tx } from '../i18n';
+import { lockupLabel } from './lockup';
 import { useView } from '../store';
 import { Button, Card, Empty, Pill, Segmented, Sparkline, Stat } from '../ui';
 import { CompanyAnalysis, ExchangeChips, exchangeName, useStockAnalysis } from './Stocks';
@@ -327,9 +328,7 @@ function ListingRow({
               </Button>
             </div>
           )}
-          {x.lockedUntil !== null && (
-            <p className="small muted">{t('Locked until month {n}.', { n: x.lockedUntil })}</p>
-          )}
+          {x.lockedUntil !== null && <p className="small muted">{lockupLabel(x, '.')}</p>}
         </div>
       )}
     </div>

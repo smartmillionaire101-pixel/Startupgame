@@ -155,6 +155,8 @@ export {
   liquidityOn,
   DESIGNER_LUXURY_NOTE,
   designerLuxuryOn,
+  ROUND8_NOTE,
+  round8On,
   RELEASES,
 } from './releases.js';
 // Market liquidity: AI market makers, the book and the fill preview.

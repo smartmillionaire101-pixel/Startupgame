@@ -1,6 +1,7 @@
 /* Arrivals: the live hall over the sheet with the way on (./arrivals.tsx). */
 .arr-live {
-  flex: 0 0 auto;
+  /* Gives way (the hall shrinks) when the sheet below needs its room. */
+  flex: 0 1 auto;
   display: flex;
   flex-direction: column;
   background: #0b1220;
@@ -96,6 +97,7 @@
 .arr-hall {
   position: relative;
   height: clamp(180px, 26vh, 260px);
+  min-height: 120px;
   overflow: hidden;
   cursor: pointer;
 }
@@ -336,6 +338,15 @@
   box-shadow: 0 -6px 20px rgb(0 0 0 / 0.18);
   gap: 0.5rem;
   padding: 0.7rem 0.9rem 1rem;
+}
+/* Player report (baggage on a phone): the 3D hall is taller and never gave
+   way, so the sheet was squeezed to a sliver and "Pick up your bag" sat cut
+   off at the nav. The steps, the caption and the button always fit; the hall
+   above shrinks, by only as much as that takes. (Beats airport.css's
+   .trip-sheet flex and min-height: 0.) */
+.place-scene.airport-scene:not(.is-more) .trip-sheet.arrival-sheet {
+  flex: 1 1 0;
+  min-height: 12rem;
 }
 .arr-guide {
   display: grid;

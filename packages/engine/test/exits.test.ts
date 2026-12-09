@@ -9,7 +9,7 @@ import { settleExit } from '../src/deals.js';
 import { EXITS, ipoChecks, referencePrice } from '../src/exits.js';
 import { ALLOCATOR } from '../src/allocator.js';
 import { deriveChapters } from '../src/journey.js';
-import { EXITS_NOTE } from '../src/releases.js';
+import { EXITS_NOTE, ROUND8_NOTE } from '../src/releases.js';
 import { wealthView } from '../src/wealth.js';
 import { playerView } from '../src/views.js';
 import type { MonthlyPnl, World } from '../src/types.js';
@@ -315,6 +315,54 @@ describe('the IPO path and public shares', () => {
     expect(personal(sold.world, F) - cash0).toBe(sold.result.net);
     expect(sold.result.gross - sold.result.fee).toBe(sold.result.net + sold.result.tax);
     expect(moneyByCurrency(sold.world)).toEqual(money0);
+  });
+
+  it('round 8: a lock-up set before it ends a month after the listing, and says how long is left', () => {
+    // Player voice note: "shares ... will not start trading till 442 months" (the month number).
+    const { w: listedW, cid } = listed();
+    const listedMonth = listedW.companies[cid]!.ipo!.listedMonth!;
+    expect(listedW.companies[cid]!.ipo!.lockups![F]).toBe(listedMonth + EXITS.ipo.lockupMonths);
+    const w = run(listedW, null, {
+      type: 'system.announce',
+      id: ROUND8_NOTE,
+      text: 'Notes.',
+    }).world;
+    // Still locked this month, with the months left in the message and the views.
+    const early = tryRun(w, F, { type: 'shares.sell', companyId: cid, pctBps: 1_000 });
+    expect(early.ok).toBe(false);
+    if (!early.ok) {
+      expect(early.error.code).toBe('shares.locked');
+      expect(early.error.message).toContain('locked up for 1 more month');
+      expect(early.error.message).not.toContain('until month');
+    }
+    const share = wealthView(w, w.players[F]!).shares.items.find((x) => x.companyId === cid)!;
+    expect(share.kind).toBe('locked');
+    expect(share.lockedMonths).toBe(1);
+    // A month after the listing (not six) the founder can sell.
+    const next = edit(w, (d) => {
+      d.markets.lagos!.month = listedMonth + EXITS.ipo.lockupMonthsRound8;
+    });
+    expect(tryRun(next, F, { type: 'shares.sell', companyId: cid, pctBps: 1_000 }).ok).toBe(true);
+    expect(
+      wealthView(next, next.players[F]!).shares.items.find((x) => x.companyId === cid)!.kind,
+    ).toBe('sellable');
+  });
+
+  it('round 8: a new listing locks founders up for one month', () => {
+    const p = pricedWorld();
+    let w = run(makeReady(p.w, p.cid, p.fundId), null, {
+      type: 'system.announce',
+      id: ROUND8_NOTE,
+      text: 'Notes.',
+    }).world;
+    w = run(w, F, { type: 'ipo.prepare', companyId: p.cid }).world;
+    w = edit(w, (d) => {
+      d.markets.lagos!.month += EXITS.ipo.prepMonths;
+    });
+    const list = run(w, F, { type: 'ipo.list', companyId: p.cid });
+    const m = list.world.markets.lagos!;
+    expect(list.world.companies[p.cid]!.ipo!.lockups![F]).toBe(m.month + 1);
+    expect(list.result.lockupUntil).toBe(m.month + 1);
   });
 
   it('prices shares deterministically each month, within the band', () => {
