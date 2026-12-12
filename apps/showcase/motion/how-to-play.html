@@ -1,0 +1,3186 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>How to play Runway</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@500;600;700;800&display=swap"
+    />
+    <style>
+      /* An animated explainer drawn in the game's style (no screens): 400 x 500 css px, rendered at 2.7x = 1080 x 1350. */
+      :root {
+        --cream: #f7f3ec;
+        --ink: #1c1814;
+        --muted: #655c52;
+        --line: #e6ddd0;
+        --teal: #0f766e;
+        --deep: #0b5446;
+        --mint: #d5efe9;
+        --gold: #fbbf24;
+        --sand: #f5e6c4;
+        --red: #b42318;
+        --redsoft: #fde4e1;
+        --green: #15803d;
+        --greensoft: #dcf2e3;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--cream);
+      }
+      body {
+        font-family: Inter, system-ui, sans-serif;
+        color: var(--ink);
+      }
+      .stage {
+        position: relative;
+        width: 400px;
+        height: 500px;
+        overflow: hidden;
+        background:
+          radial-gradient(150px 150px at 350px 80px, var(--mint) 0, transparent 70%),
+          radial-gradient(180px 180px at 40px 480px, var(--sand) 0, transparent 70%), var(--cream);
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+      }
+      .pt {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        overflow: hidden;
+      }
+      .face {
+        border-radius: 50%;
+        background: #e2e4e7;
+        box-shadow:
+          0 0 0 3px #fff,
+          0 6px 14px rgb(0 0 0/0.16);
+        overflow: hidden;
+      }
+      .e {
+        font-family: 'Noto Color Emoji', sans-serif;
+      }
+
+      /* step heading */
+      .head {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 22px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .num {
+        width: 26px;
+        height: 26px;
+        border-radius: 9px;
+        background: var(--teal);
+        color: #fff;
+        font: 700 14px/26px 'Space Grotesk';
+        text-align: center;
+        flex: none;
+      }
+      .head b {
+        font: 700 22px/1.1 'Space Grotesk';
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 56px;
+        font: 500 13px/1.35 Inter;
+        color: var(--muted);
+      }
+
+      /* 1: paths */
+      .paths {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 96px;
+        display: grid;
+        gap: 12px;
+      }
+      .path {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        background: #fff;
+        border-radius: 16px;
+        padding: 12px;
+        box-shadow: 0 4px 14px rgb(0 0 0/0.07);
+        border: 2px solid transparent;
+      }
+      .path .face {
+        width: 62px;
+        height: 62px;
+        flex: none;
+      }
+      .path b {
+        display: block;
+        font: 700 18px/1.1 'Space Grotesk';
+      }
+      .path span {
+        font: 500 12.5px/1.35 Inter;
+        color: var(--muted);
+      }
+      .path .tick {
+        margin-left: auto;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--teal);
+        color: #fff;
+        font: 800 15px/26px Inter;
+        text-align: center;
+        flex: none;
+        opacity: 0;
+      }
+
+      /* 2: company */
+      .co {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 92px;
+        display: grid;
+        gap: 12px;
+      }
+      .card {
+        background: #fff;
+        border-radius: 16px;
+        padding: 14px;
+        box-shadow: 0 4px 14px rgb(0 0 0/0.07);
+      }
+      .brand-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .logo {
+        width: 40px;
+        height: 40px;
+        border-radius: 11px;
+        background: linear-gradient(135deg, #f97316, #c2410c);
+        color: #fff;
+        font: 700 21px/40px 'Space Grotesk';
+        text-align: center;
+      }
+      .brand-row b {
+        font: 700 19px/1.1 'Space Grotesk';
+      }
+      .brand-row span {
+        display: block;
+        font: 500 12px/1.3 Inter;
+        color: var(--muted);
+      }
+      .track {
+        display: flex;
+        justify-content: space-between;
+        position: relative;
+        margin: 4px 6px 0;
+      }
+      .track::before {
+        content: '';
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        top: 8px;
+        height: 3px;
+        background: var(--line);
+      }
+      .track .fill {
+        position: absolute;
+        left: 8px;
+        top: 8px;
+        height: 3px;
+        background: var(--teal);
+        width: 0;
+      }
+      .st {
+        position: relative;
+        display: grid;
+        justify-items: center;
+        gap: 5px;
+        font: 600 9.5px/1 Inter;
+        color: #a79e92;
+        width: 44px;
+      }
+      .st i {
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        background: #fff;
+        border: 3px solid #cfc5b5;
+        display: block;
+      }
+      .st.on {
+        color: var(--ink);
+      }
+      .st.on i {
+        background: var(--teal);
+        border-color: var(--teal);
+      }
+      .money {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .money .card {
+        padding: 12px;
+      }
+      .k {
+        font: 700 9.5px/1 Inter;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .v {
+        font: 700 25px/1.1 'Space Grotesk';
+        margin-top: 6px;
+        font-variant-numeric: tabular-nums;
+      }
+      .v.red {
+        color: var(--red);
+      }
+      .bar {
+        height: 7px;
+        border-radius: 9px;
+        background: var(--line);
+        overflow: hidden;
+        margin-top: 8px;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        width: 30%;
+        background: var(--red);
+        border-radius: 9px;
+      }
+      .goal {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--mint);
+        border-radius: 14px;
+        padding: 11px 13px;
+        font: 700 14px/1.2 Inter;
+      }
+      .goal .e {
+        font-size: 20px;
+      }
+
+      /* 3: ride */
+      .city {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 92px;
+        height: 150px;
+        border-radius: 16px;
+        overflow: hidden;
+        background: linear-gradient(180deg, #bfe3ea, #e8f4f1);
+      }
+      .sky {
+        position: absolute;
+        inset: 0;
+      }
+      .road {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 22px;
+        height: 26px;
+        background: #4b4f55;
+      }
+      .road::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 12px;
+        height: 2px;
+        background: repeating-linear-gradient(90deg, #f5e6c4 0 14px, transparent 14px 28px);
+      }
+      .pin {
+        position: absolute;
+        bottom: 52px;
+        display: grid;
+        justify-items: center;
+        gap: 2px;
+        font: 700 11px/1 Inter;
+      }
+      .pin .e {
+        font-size: 22px;
+      }
+      .rider {
+        position: absolute;
+        bottom: 28px;
+        left: 30px;
+        font-size: 26px;
+      }
+      .rides {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 256px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .ride {
+        background: #fff;
+        border-radius: 14px;
+        padding: 10px 11px;
+        box-shadow: 0 4px 12px rgb(0 0 0/0.07);
+        border: 2px solid transparent;
+      }
+      .ride .t {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font: 700 15px/1 'Space Grotesk';
+      }
+      .ride .t .e {
+        font-size: 20px;
+      }
+      .ride .c {
+        margin-top: 6px;
+        font: 600 12px/1.3 Inter;
+        color: var(--muted);
+      }
+      .ride .c b {
+        color: var(--ink);
+      }
+      .ride .c .bad {
+        color: var(--red);
+      }
+      .ride .c .ok {
+        color: var(--green);
+      }
+
+      /* 4: customer */
+      .stall {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 92px;
+        height: 180px;
+        border-radius: 16px;
+        overflow: hidden;
+        background: #fff7e6;
+      }
+      .awning {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 44px;
+        background: repeating-linear-gradient(90deg, #0f766e 0 26px, #f7f3ec 26px 52px);
+        border-bottom: 4px solid #0b5446;
+      }
+      .awning::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -14px;
+        height: 14px;
+        background:
+          radial-gradient(circle at 13px 0, #0f766e 13px, transparent 14px) 0 0/52px 14px repeat-x,
+          radial-gradient(circle at 39px 0, #f7f3ec 13px, transparent 14px) 0 0/52px 14px repeat-x;
+      }
+      .bolts {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+        height: 46px;
+        display: flex;
+        gap: 6px;
+        align-items: flex-end;
+      }
+      .bolts i {
+        flex: 1;
+        border-radius: 6px 6px 2px 2px;
+      }
+      .who {
+        position: absolute;
+        left: 50%;
+        top: 60px;
+        width: 84px;
+        height: 84px;
+        margin-left: -42px;
+      }
+      .namecard {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 286px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .namecard b {
+        font: 700 18px/1.1 'Space Grotesk';
+      }
+      .namecard span {
+        display: block;
+        font: 500 12.5px/1.3 Inter;
+        color: var(--muted);
+      }
+      .bubble {
+        position: absolute;
+        background: #fff;
+        border-radius: 16px;
+        padding: 10px 13px;
+        font: 600 14px/1.35 Inter;
+        box-shadow: 0 4px 14px rgb(0 0 0/0.1);
+      }
+      .b1 {
+        left: 22px;
+        right: 60px;
+        top: 340px;
+        border-top-left-radius: 4px;
+      }
+
+      /* 5: questions */
+      .qs {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 92px;
+        display: grid;
+        gap: 9px;
+      }
+      .q {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        background: #fff;
+        border-radius: 14px;
+        padding: 10px 11px;
+        box-shadow: 0 4px 12px rgb(0 0 0/0.07);
+        border: 2px solid transparent;
+      }
+      .q .l {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        background: var(--cream);
+        font: 700 13px/24px 'Space Grotesk';
+        text-align: center;
+        flex: none;
+      }
+      .q p {
+        margin: 0;
+        font: 600 13px/1.35 Inter;
+      }
+      .tag {
+        display: inline-block;
+        margin-top: 5px;
+        font: 700 10.5px/1 Inter;
+        padding: 4px 7px;
+        border-radius: 6px;
+        opacity: 0;
+      }
+      .tag.no {
+        background: var(--line);
+        color: var(--muted);
+      }
+      .tag.yes {
+        background: var(--greensoft);
+        color: var(--green);
+      }
+      .tag.bad {
+        background: var(--redsoft);
+        color: var(--red);
+      }
+      .answer {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 356px;
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .answer .face {
+        width: 46px;
+        height: 46px;
+        flex: none;
+      }
+      .answer .bubble {
+        position: static;
+        flex: 1;
+        border-top-left-radius: 4px;
+      }
+
+      /* 6: score and grow */
+      .score {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 92px;
+        display: flex;
+        gap: 16px;
+        align-items: center;
+      }
+      .dial {
+        width: 118px;
+        height: 118px;
+        border-radius: 50%;
+        background: conic-gradient(var(--teal) 0 var(--s, 0%), var(--line) 0);
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .dial div {
+        width: 92px;
+        height: 92px;
+        border-radius: 50%;
+        background: var(--cream);
+        display: grid;
+        place-items: center;
+        font: 700 28px/1 'Space Grotesk';
+        font-variant-numeric: tabular-nums;
+      }
+      @property --s {
+        syntax: '<percentage>';
+        inherits: false;
+        initial-value: 0%;
+      }
+      .learned {
+        display: grid;
+        gap: 6px;
+      }
+      .learned div {
+        background: #fff;
+        border-radius: 11px;
+        padding: 7px 10px;
+        font: 600 12.5px/1.3 Inter;
+        box-shadow: 0 3px 10px rgb(0 0 0/0.06);
+        opacity: 0;
+      }
+      .learned b {
+        color: var(--green);
+      }
+      .grow {
+        position: absolute;
+        left: 22px;
+        right: 22px;
+        top: 262px;
+      }
+      .grow .k {
+        margin-bottom: 10px;
+      }
+      .ladder {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 4px;
+        align-items: end;
+        height: 150px;
+      }
+      .rung {
+        display: grid;
+        justify-items: center;
+        gap: 6px;
+        font: 700 9.5px/1.1 Inter;
+        color: #a79e92;
+        text-align: center;
+      }
+      .rung i {
+        width: 100%;
+        border-radius: 8px 8px 3px 3px;
+        background: var(--line);
+        display: block;
+      }
+      .rung.on {
+        color: var(--ink);
+      }
+
+      /* fingertip */
+      .touch {
+        position: absolute;
+        width: 30px;
+        height: 30px;
+        margin: -15px 0 0 -15px;
+        border-radius: 50%;
+        background: rgb(40 44 42/0.38);
+        border: 2.5px solid #fff;
+        box-shadow:
+          0 0 0 1px rgb(0 0 0/0.25),
+          0 4px 10px rgb(0 0 0/0.3);
+        opacity: 0;
+        z-index: 20;
+      }
+      .ripple {
+        position: absolute;
+        width: 30px;
+        height: 30px;
+        margin: -15px 0 0 -15px;
+        border-radius: 50%;
+        border: 2.5px solid rgb(15 118 110/0.9);
+        opacity: 0;
+        z-index: 19;
+      }
+
+      /* intro and end */
+      .full {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        color: #fff;
+        opacity: 0;
+        z-index: 30;
+      }
+      .intro {
+        background: var(--deep);
+      }
+      .end {
+        background: linear-gradient(160deg, #0b5446, #07201a);
+      }
+      .brandb {
+        display: grid;
+        justify-items: center;
+        gap: 12px;
+        text-align: center;
+      }
+      .brandb svg {
+        width: 80px;
+        height: 80px;
+        border-radius: 19px;
+        box-shadow: 0 10px 26px rgb(0 0 0/0.35);
+      }
+      .brandb b {
+        font: 700 36px/1 'Space Grotesk';
+        letter-spacing: -0.02em;
+      }
+      .brandb span {
+        font: 600 15px/1.4 Inter;
+        opacity: 0.85;
+      }
+      .trio {
+        display: flex;
+        gap: -8px;
+      }
+      .trio .face {
+        width: 46px;
+        height: 46px;
+        margin: 0 -5px;
+        box-shadow: 0 0 0 3px var(--deep);
+      }
+      .cta {
+        background: var(--gold);
+        color: #14201b;
+        border-radius: 999px;
+        padding: 11px 24px;
+        font: 800 17px/1 Inter;
+        opacity: 1 !important;
+      }
+      .small {
+        position: absolute;
+        bottom: 18px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font: 500 10px/1 Inter;
+        opacity: 0.65;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage" id="stage">
+      <!-- intro -->
+      <section class="full intro" id="intro">
+        <div class="brandb">
+          <svg viewBox="0 0 64 64">
+            <rect width="64" height="64" rx="14" fill="#0f766e" />
+            <path
+              d="M14 46 L30 30 L38 38 L52 20"
+              stroke="#fff"
+              stroke-width="6"
+              fill="none"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="52" cy="20" r="4" fill="#fbbf24" />
+          </svg>
+          <b>How to play</b><span>Your first customer in Runway,<br />the startup life game.</span>
+        </div>
+      </section>
+
+      <!-- 1 path -->
+      <section class="scene" id="s1">
+        <div class="head"><span class="num">1</span><b>Pick your path</b></div>
+        <div class="sub">Three careers. You meet the other two in every city.</div>
+        <div class="paths">
+          <div class="path" id="p-founder">
+            <div class="face">
+              <svg
+                class="pt"
+                viewBox="0 0 100 100"
+                data-hair="braids"
+                data-skin="#f1c27d"
+                data-top="#55606e"
+                data-sprite="off"
+                aria-hidden="true"
+              >
+                <rect class="portrait-bg" x="0" y="0" width="100" height="100"></rect>
+                <rect
+                  data-part="bg"
+                  x="0"
+                  y="0"
+                  width="100"
+                  height="100"
+                  rx="0"
+                  fill="rgb(224,226,229)"
+                ></rect>
+                <g>
+                  <path
+                    data-part="hair"
+                    d="M28.4,44 C27.4,22 72.6,22 71.6,44 L71.6,88 L63.4,88 L63.4,60 L36.6,60 L36.6,88 L28.4,88 Z"
+                    fill="#d6a85c"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M28.4,64 L32.5,67"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M28.4,70 L32.5,73"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M28.4,76 L32.5,79"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M28.4,82 L32.5,85"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M32.5,64 L36.6,67"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M32.5,70 L36.6,73"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M32.5,76 L36.6,79"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M32.5,82 L36.6,85"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M63.4,64 L67.5,67"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M63.4,70 L67.5,73"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M63.4,76 L67.5,79"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M63.4,82 L67.5,85"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M67.5,64 L71.6,67"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M67.5,70 L71.6,73"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M67.5,76 L71.6,79"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M67.5,82 L71.6,85"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="top"
+                    d="M14,100 C14,86 26,80 40,78 L60,78 C74,80 86,86 86,100 Z"
+                    fill="#55606e"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hood"
+                    d="M38,78 C40,87 60,87 62,78"
+                    fill="none"
+                    stroke="rgb(66,75,86)"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="strings"
+                    d="M46,86 L45,96 M54,86 L55,96"
+                    fill="none"
+                    stroke="#f8fafc"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="neck"
+                    d="M43,64 L57,64 L57,80 C54,83 46,83 43,80 Z"
+                    fill="rgb(207,167,108)"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="ear"
+                    cx="32"
+                    cy="51"
+                    rx="3.5"
+                    ry="5"
+                    fill="rgb(207,167,108)"
+                  ></ellipse>
+                  <ellipse
+                    data-part="ear"
+                    cx="68"
+                    cy="51"
+                    rx="3.5"
+                    ry="5"
+                    fill="rgb(207,167,108)"
+                  ></ellipse>
+                  <ellipse
+                    data-part="earring"
+                    cx="32"
+                    cy="57"
+                    rx="1.6"
+                    ry="1.6"
+                    fill="#fbbf24"
+                  ></ellipse>
+                  <ellipse
+                    data-part="earring"
+                    cx="68"
+                    cy="57"
+                    rx="1.6"
+                    ry="1.6"
+                    fill="#fbbf24"
+                  ></ellipse>
+                  <path
+                    data-part="face"
+                    d="M31.5,44 C31.5,26 68.5,26 68.5,44 L68.5,51 C68.5,61 63,72 50,72 C37,72 31.5,61 31.5,51 Z"
+                    fill="#f1c27d"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="brow"
+                    d="M39,44 Q43,41.5 46,43.5"
+                    fill="none"
+                    stroke="#604c29"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="brow"
+                    d="M54,43.5 Q57,41.5 61,44"
+                    fill="none"
+                    stroke="#604c29"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="eye"
+                    cx="42.5"
+                    cy="49"
+                    rx="2"
+                    ry="2.4"
+                    fill="#1f2937"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye-shine"
+                    cx="43.2"
+                    cy="48.2"
+                    rx="0.6"
+                    ry="0.6"
+                    fill="#ffffff"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye"
+                    cx="57.5"
+                    cy="49"
+                    rx="2"
+                    ry="2.4"
+                    fill="#1f2937"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye-shine"
+                    cx="58.2"
+                    cy="48.2"
+                    rx="0.6"
+                    ry="0.6"
+                    fill="#ffffff"
+                  ></ellipse>
+                  <path
+                    data-part="nose"
+                    d="M50,50 Q48.5,55 50.5,56"
+                    fill="none"
+                    stroke="rgb(174,140,90)"
+                    stroke-width="1.3"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="cheek"
+                    opacity="0.18"
+                    cx="39"
+                    cy="56"
+                    rx="3"
+                    ry="1.6"
+                    fill="#f87171"
+                  ></ellipse>
+                  <ellipse
+                    data-part="cheek"
+                    opacity="0.18"
+                    cx="61"
+                    cy="56"
+                    rx="3"
+                    ry="1.6"
+                    fill="#f87171"
+                  ></ellipse>
+                  <path
+                    data-part="mouth"
+                    d="M45,61 Q50,65 55,61"
+                    fill="none"
+                    stroke="#9f1239"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M30.5,46 C29.4,25 70.6,25 69.5,46 C65.4,37 58.2,34 50,34 C41.8,34 34.6,37 30.5,46 Z"
+                    fill="#d6a85c"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="cornrow"
+                    d="M37.7,28 L37.7,38"
+                    fill="none"
+                    stroke="rgb(224,190,133)"
+                    stroke-width="1"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="cornrow"
+                    d="M43.8,28 L43.8,38"
+                    fill="none"
+                    stroke="rgb(224,190,133)"
+                    stroke-width="1"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="cornrow"
+                    d="M50,28 L50,38"
+                    fill="none"
+                    stroke="rgb(224,190,133)"
+                    stroke-width="1"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="cornrow"
+                    d="M56.2,28 L56.2,38"
+                    fill="none"
+                    stroke="rgb(224,190,133)"
+                    stroke-width="1"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="cornrow"
+                    d="M62.3,28 L62.3,38"
+                    fill="none"
+                    stroke="rgb(224,190,133)"
+                    stroke-width="1"
+                    stroke-linecap="round"
+                  ></path>
+                </g>
+              </svg>
+            </div>
+            <div><b>Founder</b><span>Build a startup from idea to exit.</span></div>
+            <span class="tick" id="tick">✓</span>
+          </div>
+          <div class="path" id="p-investor">
+            <div class="face">
+              <svg
+                class="pt"
+                viewBox="0 0 100 100"
+                data-hair="long"
+                data-skin="#f1c27d"
+                data-top="#2b3a55"
+                data-sprite="off"
+                aria-hidden="true"
+              >
+                <rect class="portrait-bg" x="0" y="0" width="100" height="100"></rect>
+                <rect
+                  data-part="bg"
+                  x="0"
+                  y="0"
+                  width="100"
+                  height="100"
+                  rx="0"
+                  fill="rgb(217,220,224)"
+                ></rect>
+                <g>
+                  <path
+                    data-part="hair"
+                    d="M29,44 C27,22 73,22 71,44 L73,82 C66,86 60,84 58,80 L42,80 C40,84 34,86 27,82 Z"
+                    fill="#7a4b24"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="top"
+                    d="M14,100 C14,86 26,80 40,78 L60,78 C74,80 86,86 86,100 Z"
+                    fill="#2b3a55"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="shirt"
+                    d="M43,78 L57,78 L50,94 Z"
+                    fill="#f8fafc"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="lapel"
+                    d="M40,78 L50,96 L46,100 L36,82 Z"
+                    fill="rgb(34,46,68)"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="lapel"
+                    d="M60,78 L50,96 L54,100 L64,82 Z"
+                    fill="rgb(34,46,68)"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="neck"
+                    d="M43,64 L57,64 L57,80 C54,83 46,83 43,80 Z"
+                    fill="rgb(207,167,108)"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="ear"
+                    cx="32.5"
+                    cy="51"
+                    rx="3.5"
+                    ry="5"
+                    fill="rgb(207,167,108)"
+                  ></ellipse>
+                  <ellipse
+                    data-part="ear"
+                    cx="67.5"
+                    cy="51"
+                    rx="3.5"
+                    ry="5"
+                    fill="rgb(207,167,108)"
+                  ></ellipse>
+                  <ellipse
+                    data-part="earring"
+                    cx="32.5"
+                    cy="57"
+                    rx="1.6"
+                    ry="1.6"
+                    fill="#fbbf24"
+                  ></ellipse>
+                  <ellipse
+                    data-part="earring"
+                    cx="67.5"
+                    cy="57"
+                    rx="1.6"
+                    ry="1.6"
+                    fill="#fbbf24"
+                  ></ellipse>
+                  <path
+                    data-part="face"
+                    d="M32,44 C32,26 68,26 68,44 L68,51 C68,64 60,73 50,73 C40,73 32,64 32,51 Z"
+                    fill="#f1c27d"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="brow"
+                    d="M39,44 Q43,41.5 46,43.5"
+                    fill="none"
+                    stroke="#7a4b24"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="brow"
+                    d="M54,43.5 Q57,41.5 61,44"
+                    fill="none"
+                    stroke="#7a4b24"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="eye"
+                    cx="42.5"
+                    cy="49"
+                    rx="2"
+                    ry="2.4"
+                    fill="#1f2937"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye-shine"
+                    cx="43.2"
+                    cy="48.2"
+                    rx="0.6"
+                    ry="0.6"
+                    fill="#ffffff"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye"
+                    cx="57.5"
+                    cy="49"
+                    rx="2"
+                    ry="2.4"
+                    fill="#1f2937"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye-shine"
+                    cx="58.2"
+                    cy="48.2"
+                    rx="0.6"
+                    ry="0.6"
+                    fill="#ffffff"
+                  ></ellipse>
+                  <path
+                    data-part="nose"
+                    d="M50,50 Q48.5,55 50.5,56"
+                    fill="none"
+                    stroke="rgb(174,140,90)"
+                    stroke-width="1.3"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="cheek"
+                    opacity="0.18"
+                    cx="39"
+                    cy="56"
+                    rx="3"
+                    ry="1.6"
+                    fill="#f87171"
+                  ></ellipse>
+                  <ellipse
+                    data-part="cheek"
+                    opacity="0.18"
+                    cx="61"
+                    cy="56"
+                    rx="3"
+                    ry="1.6"
+                    fill="#f87171"
+                  ></ellipse>
+                  <path
+                    data-part="mouth"
+                    d="M45,61 Q50,65 55,61"
+                    fill="none"
+                    stroke="#9f1239"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M31,46 C29,24 71,24 69,46 C64,36 56,33 48,34 C42,35 36,38 33,46 Z"
+                    fill="#7a4b24"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M48,34 C54,32 62,34 66,40"
+                    fill="none"
+                    stroke="rgb(146,107,75)"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                  ></path>
+                  <rect
+                    data-part="glasses"
+                    opacity="0.25"
+                    x="37.5"
+                    y="45"
+                    width="10"
+                    height="8"
+                    rx="3"
+                    fill="#e0f2fe"
+                  ></rect>
+                  <rect
+                    data-part="glasses"
+                    opacity="0.25"
+                    x="52.5"
+                    y="45"
+                    width="10"
+                    height="8"
+                    rx="3"
+                    fill="#e0f2fe"
+                  ></rect>
+                  <rect
+                    data-part="frame"
+                    x="37.5"
+                    y="45"
+                    width="10"
+                    height="8"
+                    rx="3"
+                    fill="none"
+                    stroke="#111827"
+                    stroke-width="1.3"
+                  ></rect>
+                  <rect
+                    data-part="frame"
+                    x="52.5"
+                    y="45"
+                    width="10"
+                    height="8"
+                    rx="3"
+                    fill="none"
+                    stroke="#111827"
+                    stroke-width="1.3"
+                  ></rect>
+                  <path
+                    data-part="frame"
+                    d="M47.5,48.5 L52.5,48.5"
+                    fill="none"
+                    stroke="#111827"
+                    stroke-width="1.3"
+                    stroke-linecap="round"
+                  ></path>
+                </g>
+              </svg>
+            </div>
+            <div><b>Investor</b><span>Back winners, then raise your own fund.</span></div>
+          </div>
+          <div class="path" id="p-banker">
+            <div class="face">
+              <svg
+                class="pt"
+                viewBox="0 0 100 100"
+                data-hair="curly"
+                data-skin="#e0ac69"
+                data-top="#1f2633"
+                data-sprite="off"
+                aria-hidden="true"
+              >
+                <rect class="portrait-bg" x="0" y="0" width="100" height="100"></rect>
+                <rect
+                  data-part="bg"
+                  x="0"
+                  y="0"
+                  width="100"
+                  height="100"
+                  rx="0"
+                  fill="rgb(215,216,218)"
+                ></rect>
+                <g>
+                  <path
+                    data-part="top"
+                    d="M14,100 C14,86 26,80 40,78 L60,78 C74,80 86,86 86,100 Z"
+                    fill="#1f2633"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="shirt"
+                    d="M42,78 L58,78 L50,97 Z"
+                    fill="#f8fafc"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="lapel"
+                    d="M39,78 L50,98 L45,100 L34,83 Z"
+                    fill="rgb(24,30,40)"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="lapel"
+                    d="M61,78 L50,98 L55,100 L66,83 Z"
+                    fill="rgb(24,30,40)"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="pocket"
+                    d="M64,90 L71,89 L71,91 L64,92 Z"
+                    fill="#f8fafc"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="tie"
+                    d="M47.5,82 L52.5,82 L51.6,87 L48.4,87 Z"
+                    fill="rgb(130,23,23)"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="tie"
+                    d="M48.4,87 L51.6,87 L53.4,99 L50,100 L46.6,99 Z"
+                    fill="#991b1b"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="neck"
+                    d="M43,64 L57,64 L57,80 C54,83 46,83 43,80 Z"
+                    fill="rgb(193,148,90)"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="ear"
+                    cx="32"
+                    cy="51"
+                    rx="3.5"
+                    ry="5"
+                    fill="rgb(193,148,90)"
+                  ></ellipse>
+                  <ellipse
+                    data-part="ear"
+                    cx="68"
+                    cy="51"
+                    rx="3.5"
+                    ry="5"
+                    fill="rgb(193,148,90)"
+                  ></ellipse>
+                  <path
+                    data-part="face"
+                    d="M31.5,44 C31.5,26 68.5,26 68.5,44 L68.5,51 C68.5,61 63,72 50,72 C37,72 31.5,61 31.5,51 Z"
+                    fill="#e0ac69"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="brow"
+                    d="M39,44 Q43,41.5 46,43.5"
+                    fill="none"
+                    stroke="#0f0f0f"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="brow"
+                    d="M54,43.5 Q57,41.5 61,44"
+                    fill="none"
+                    stroke="#0f0f0f"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="eye"
+                    cx="42.5"
+                    cy="49"
+                    rx="2"
+                    ry="2.4"
+                    fill="#1f2937"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye-shine"
+                    cx="43.2"
+                    cy="48.2"
+                    rx="0.6"
+                    ry="0.6"
+                    fill="#ffffff"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye"
+                    cx="57.5"
+                    cy="49"
+                    rx="2"
+                    ry="2.4"
+                    fill="#1f2937"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye-shine"
+                    cx="58.2"
+                    cy="48.2"
+                    rx="0.6"
+                    ry="0.6"
+                    fill="#ffffff"
+                  ></ellipse>
+                  <path
+                    data-part="nose"
+                    d="M50,50 Q48.5,55 50.5,56"
+                    fill="none"
+                    stroke="rgb(161,124,76)"
+                    stroke-width="1.3"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="cheek"
+                    opacity="0.18"
+                    cx="39"
+                    cy="56"
+                    rx="3"
+                    ry="1.6"
+                    fill="#f87171"
+                  ></ellipse>
+                  <ellipse
+                    data-part="cheek"
+                    opacity="0.18"
+                    cx="61"
+                    cy="56"
+                    rx="3"
+                    ry="1.6"
+                    fill="#f87171"
+                  ></ellipse>
+                  <path
+                    data-part="mouth"
+                    d="M45,61 Q50,65 55,61"
+                    fill="none"
+                    stroke="rgb(139,107,65)"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="hair"
+                    cx="35.6"
+                    cy="31"
+                    rx="6"
+                    ry="6"
+                    fill="#0f0f0f"
+                  ></ellipse>
+                  <ellipse
+                    data-part="hair"
+                    cx="41.8"
+                    cy="33"
+                    rx="6"
+                    ry="6"
+                    fill="#0f0f0f"
+                  ></ellipse>
+                  <ellipse
+                    data-part="hair"
+                    cx="47.9"
+                    cy="31"
+                    rx="6"
+                    ry="6"
+                    fill="#0f0f0f"
+                  ></ellipse>
+                  <ellipse
+                    data-part="hair"
+                    cx="54.1"
+                    cy="33"
+                    rx="6"
+                    ry="6"
+                    fill="#0f0f0f"
+                  ></ellipse>
+                  <ellipse
+                    data-part="hair"
+                    cx="60.3"
+                    cy="31"
+                    rx="6"
+                    ry="6"
+                    fill="#0f0f0f"
+                  ></ellipse>
+                  <ellipse
+                    data-part="hair"
+                    cx="64.4"
+                    cy="33"
+                    rx="6"
+                    ry="6"
+                    fill="#0f0f0f"
+                  ></ellipse>
+                  <path
+                    data-part="hair"
+                    d="M31.5,42 C31.5,32 68.5,32 68.5,42 C62.3,37 37.7,37 31.5,42 Z"
+                    fill="#0f0f0f"
+                    stroke-linecap="round"
+                  ></path>
+                </g>
+              </svg>
+            </div>
+            <div><b>Banker</b><span>Run a bank. Lend, advise, win the licence.</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 company -->
+      <section class="scene" id="s2">
+        <div class="head"><span class="num">2</span><b>Run your company</b></div>
+        <div class="sub">Every startup starts at Idea. Your cash is your clock.</div>
+        <div class="co">
+          <div class="card">
+            <div class="brand-row">
+              <div class="logo">P</div>
+              <div><b>Paylane</b><span>Payroll for small shops · San Francisco</span></div>
+            </div>
+            <div class="track" id="track2" style="margin-top: 14px">
+              <div class="fill" id="fill2"></div>
+              <div class="st on"><i></i>Idea</div>
+              <div class="st"><i></i>Customers</div>
+              <div class="st"><i></i>Fit</div>
+              <div class="st"><i></i>Seed</div>
+              <div class="st"><i></i>Growth</div>
+              <div class="st"><i></i>Series A</div>
+            </div>
+          </div>
+          <div class="money">
+            <div class="card">
+              <div class="k">In the bank</div>
+              <div class="v" id="cash">$3,850</div>
+            </div>
+            <div class="card">
+              <div class="k">Money lasts</div>
+              <div class="v red">3 months</div>
+              <div class="bar"><i id="drain"></i></div>
+            </div>
+          </div>
+          <div class="goal" id="goal">
+            <span class="e">🎯</span>First goal: learn what customers need
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 ride -->
+      <section class="scene" id="s3">
+        <div class="head"><span class="num">3</span><b>Get across town</b></div>
+        <div class="sub">Every trip costs time, money or energy. You choose.</div>
+        <div class="city">
+          <svg class="sky" viewBox="0 0 356 150" preserveAspectRatio="none" id="skyline"></svg>
+          <div class="road"></div>
+          <div class="pin" style="left: 18px"><span class="e">🏠</span>Home</div>
+          <div class="pin" style="right: 16px"><span class="e">🧺</span>Market</div>
+          <div class="rider e" id="rider">🚲</div>
+        </div>
+        <div class="rides">
+          <div class="ride">
+            <div class="t"><span class="e">🚶</span>Walk</div>
+            <div class="c"><b>Free</b> · 57 min<br /><span class="bad">−4 energy</span></div>
+          </div>
+          <div class="ride" id="r-cycle">
+            <div class="t"><span class="e">🚲</span>Cycle</div>
+            <div class="c"><b>Free</b> · 11 min<br /><span class="ok">−1 energy</span></div>
+          </div>
+          <div class="ride">
+            <div class="t"><span class="e">🚌</span>Bus</div>
+            <div class="c"><b>$28</b> · 19 min<br /><span class="ok">−1 energy</span></div>
+          </div>
+          <div class="ride">
+            <div class="t"><span class="e">🚕</span>Taxi</div>
+            <div class="c">
+              <b class="bad">$193</b> · 9 min<br /><span class="ok">No effort</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 customer -->
+      <section class="scene" id="s4">
+        <div class="head"><span class="num">4</span><b>Meet your customers</b></div>
+        <div class="sub">Real traders, with real problems to solve.</div>
+        <div class="stall">
+          <div class="awning"></div>
+          <div class="bolts">
+            <i style="height: 30px; background: #c2410c"></i
+            ><i style="height: 40px; background: #fbbf24"></i
+            ><i style="height: 34px; background: #1d4ed8"></i
+            ><i style="height: 44px; background: #15803d"></i
+            ><i style="height: 28px; background: #b42318"></i
+            ><i style="height: 38px; background: #7c3aed"></i
+            ><i style="height: 32px; background: #0f766e"></i>
+          </div>
+          <div class="who face" id="who">
+            <svg
+              class="pt"
+              viewBox="0 0 100 100"
+              data-hair="bald"
+              data-skin="#e0ac69"
+              data-top="#1e3a8a"
+              data-sprite="off"
+              aria-hidden="true"
+            >
+              <rect class="portrait-bg" x="0" y="0" width="100" height="100"></rect>
+              <rect
+                data-part="bg"
+                x="0"
+                y="0"
+                width="100"
+                height="100"
+                rx="0"
+                fill="rgb(215,220,234)"
+              ></rect>
+              <g>
+                <path
+                  data-part="top"
+                  d="M14,100 C14,86 26,80 40,78 L60,78 C74,80 86,86 86,100 Z"
+                  fill="#1e3a8a"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="shirt"
+                  d="M43,78 L57,78 L50,94 Z"
+                  fill="#f8fafc"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="lapel"
+                  d="M40,78 L50,96 L46,100 L36,82 Z"
+                  fill="rgb(24,46,110)"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="lapel"
+                  d="M60,78 L50,96 L54,100 L64,82 Z"
+                  fill="rgb(24,46,110)"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="tie"
+                  d="M50,86 L53,90 L50,100 L47,90 Z"
+                  fill="#b91c1c"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="neck"
+                  d="M43,64 L57,64 L57,80 C54,83 46,83 43,80 Z"
+                  fill="rgb(193,148,90)"
+                  stroke-linecap="round"
+                ></path>
+                <ellipse
+                  data-part="ear"
+                  cx="32"
+                  cy="51"
+                  rx="3.5"
+                  ry="5"
+                  fill="rgb(193,148,90)"
+                ></ellipse>
+                <ellipse
+                  data-part="ear"
+                  cx="68"
+                  cy="51"
+                  rx="3.5"
+                  ry="5"
+                  fill="rgb(193,148,90)"
+                ></ellipse>
+                <path
+                  data-part="face"
+                  d="M31.5,44 C31.5,26 68.5,26 68.5,44 L68.5,51 C68.5,61 63,72 50,72 C37,72 31.5,61 31.5,51 Z"
+                  fill="#e0ac69"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="goatee"
+                  d="M44,66 C46,72 54,72 56,66 C54,68 46,68 44,66 Z"
+                  fill="#2b1b10"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="moustache"
+                  d="M42,61 C45,58 48,59 50,60 C52,59 55,58 58,61 C55,62 52,61 50,61 C48,61 45,62 42,61 Z"
+                  fill="#2b1b10"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="brow"
+                  d="M39,44 Q43,41.5 46,43.5"
+                  fill="none"
+                  stroke="rgb(123,95,58)"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="brow"
+                  d="M54,43.5 Q57,41.5 61,44"
+                  fill="none"
+                  stroke="rgb(123,95,58)"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                ></path>
+                <ellipse data-part="eye" cx="42.5" cy="49" rx="2" ry="2.4" fill="#1f2937"></ellipse>
+                <ellipse
+                  data-part="eye-shine"
+                  cx="43.2"
+                  cy="48.2"
+                  rx="0.6"
+                  ry="0.6"
+                  fill="#ffffff"
+                ></ellipse>
+                <ellipse data-part="eye" cx="57.5" cy="49" rx="2" ry="2.4" fill="#1f2937"></ellipse>
+                <ellipse
+                  data-part="eye-shine"
+                  cx="58.2"
+                  cy="48.2"
+                  rx="0.6"
+                  ry="0.6"
+                  fill="#ffffff"
+                ></ellipse>
+                <path
+                  data-part="nose"
+                  d="M50,50 Q48.5,55 50.5,56"
+                  fill="none"
+                  stroke="rgb(161,124,76)"
+                  stroke-width="1.3"
+                  stroke-linecap="round"
+                ></path>
+                <ellipse
+                  data-part="cheek"
+                  opacity="0.18"
+                  cx="39"
+                  cy="56"
+                  rx="3"
+                  ry="1.6"
+                  fill="#f87171"
+                ></ellipse>
+                <ellipse
+                  data-part="cheek"
+                  opacity="0.18"
+                  cx="61"
+                  cy="56"
+                  rx="3"
+                  ry="1.6"
+                  fill="#f87171"
+                ></ellipse>
+                <path
+                  data-part="mouth"
+                  d="M45,61 Q50,65 55,61"
+                  fill="none"
+                  stroke="rgb(139,107,65)"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                ></path>
+                <ellipse
+                  data-part="shine"
+                  opacity="0.22"
+                  cx="44"
+                  cy="32"
+                  rx="5"
+                  ry="2.5"
+                  fill="#ffffff"
+                ></ellipse>
+              </g>
+            </svg>
+          </div>
+        </div>
+        <div class="namecard">
+          <div>
+            <b>Sam · fabric stall</b
+            ><span>11 years at the market. Sells to tailors on credit.</span>
+          </div>
+        </div>
+        <div class="bubble b1" id="hello">
+          “Come in from the sun. You want to sell me something, or buy fabric?”
+        </div>
+      </section>
+
+      <!-- 5 question -->
+      <section class="scene" id="s5">
+        <div class="head"><span class="num">5</span><b>Ask the right question</b></div>
+        <div class="sub">Pick one question a round. Some teach you far more.</div>
+        <div class="qs">
+          <div class="q" id="qa">
+            <span class="l">A</span>
+            <div>
+              <p>Do your customers pay by transfer?</p>
+              <span class="tag no" id="ta">Yes/no: a dead end</span>
+            </div>
+          </div>
+          <div class="q" id="qb">
+            <span class="l">B</span>
+            <div>
+              <p>Walk me through yesterday: how did you keep track of who owes you?</p>
+              <span class="tag yes" id="tb">Open, about a real day</span>
+            </div>
+          </div>
+          <div class="q" id="qc">
+            <span class="l">C</span>
+            <div>
+              <p>Chasing payments must be a nightmare, isn't it?</p>
+              <span class="tag bad" id="tc">Leading: they just agree</span>
+            </div>
+          </div>
+        </div>
+        <div class="answer" id="ans">
+          <div class="face">
+            <svg
+              class="pt"
+              viewBox="0 0 100 100"
+              data-hair="bald"
+              data-skin="#e0ac69"
+              data-top="#1e3a8a"
+              data-sprite="off"
+              aria-hidden="true"
+            >
+              <rect class="portrait-bg" x="0" y="0" width="100" height="100"></rect>
+              <rect
+                data-part="bg"
+                x="0"
+                y="0"
+                width="100"
+                height="100"
+                rx="0"
+                fill="rgb(215,220,234)"
+              ></rect>
+              <g>
+                <path
+                  data-part="top"
+                  d="M14,100 C14,86 26,80 40,78 L60,78 C74,80 86,86 86,100 Z"
+                  fill="#1e3a8a"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="shirt"
+                  d="M43,78 L57,78 L50,94 Z"
+                  fill="#f8fafc"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="lapel"
+                  d="M40,78 L50,96 L46,100 L36,82 Z"
+                  fill="rgb(24,46,110)"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="lapel"
+                  d="M60,78 L50,96 L54,100 L64,82 Z"
+                  fill="rgb(24,46,110)"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="tie"
+                  d="M50,86 L53,90 L50,100 L47,90 Z"
+                  fill="#b91c1c"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="neck"
+                  d="M43,64 L57,64 L57,80 C54,83 46,83 43,80 Z"
+                  fill="rgb(193,148,90)"
+                  stroke-linecap="round"
+                ></path>
+                <ellipse
+                  data-part="ear"
+                  cx="32"
+                  cy="51"
+                  rx="3.5"
+                  ry="5"
+                  fill="rgb(193,148,90)"
+                ></ellipse>
+                <ellipse
+                  data-part="ear"
+                  cx="68"
+                  cy="51"
+                  rx="3.5"
+                  ry="5"
+                  fill="rgb(193,148,90)"
+                ></ellipse>
+                <path
+                  data-part="face"
+                  d="M31.5,44 C31.5,26 68.5,26 68.5,44 L68.5,51 C68.5,61 63,72 50,72 C37,72 31.5,61 31.5,51 Z"
+                  fill="#e0ac69"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="goatee"
+                  d="M44,66 C46,72 54,72 56,66 C54,68 46,68 44,66 Z"
+                  fill="#2b1b10"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="moustache"
+                  d="M42,61 C45,58 48,59 50,60 C52,59 55,58 58,61 C55,62 52,61 50,61 C48,61 45,62 42,61 Z"
+                  fill="#2b1b10"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="brow"
+                  d="M39,44 Q43,41.5 46,43.5"
+                  fill="none"
+                  stroke="rgb(123,95,58)"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  data-part="brow"
+                  d="M54,43.5 Q57,41.5 61,44"
+                  fill="none"
+                  stroke="rgb(123,95,58)"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                ></path>
+                <ellipse data-part="eye" cx="42.5" cy="49" rx="2" ry="2.4" fill="#1f2937"></ellipse>
+                <ellipse
+                  data-part="eye-shine"
+                  cx="43.2"
+                  cy="48.2"
+                  rx="0.6"
+                  ry="0.6"
+                  fill="#ffffff"
+                ></ellipse>
+                <ellipse data-part="eye" cx="57.5" cy="49" rx="2" ry="2.4" fill="#1f2937"></ellipse>
+                <ellipse
+                  data-part="eye-shine"
+                  cx="58.2"
+                  cy="48.2"
+                  rx="0.6"
+                  ry="0.6"
+                  fill="#ffffff"
+                ></ellipse>
+                <path
+                  data-part="nose"
+                  d="M50,50 Q48.5,55 50.5,56"
+                  fill="none"
+                  stroke="rgb(161,124,76)"
+                  stroke-width="1.3"
+                  stroke-linecap="round"
+                ></path>
+                <ellipse
+                  data-part="cheek"
+                  opacity="0.18"
+                  cx="39"
+                  cy="56"
+                  rx="3"
+                  ry="1.6"
+                  fill="#f87171"
+                ></ellipse>
+                <ellipse
+                  data-part="cheek"
+                  opacity="0.18"
+                  cx="61"
+                  cy="56"
+                  rx="3"
+                  ry="1.6"
+                  fill="#f87171"
+                ></ellipse>
+                <path
+                  data-part="mouth"
+                  d="M45,61 Q50,65 55,61"
+                  fill="none"
+                  stroke="rgb(139,107,65)"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                ></path>
+                <ellipse
+                  data-part="shine"
+                  opacity="0.22"
+                  cx="44"
+                  cy="32"
+                  rx="5"
+                  ry="2.5"
+                  fill="#ffffff"
+                ></ellipse>
+              </g>
+            </svg>
+          </div>
+          <div class="bubble">
+            “The tailors pay at month end and I keep it in my head. Last month I lost $210.”
+          </div>
+        </div>
+      </section>
+
+      <!-- 6 learn and grow -->
+      <section class="scene" id="s6">
+        <div class="head"><span class="num">6</span><b>Learn, then grow</b></div>
+        <div class="sub">Each interview scores what you learned. Then build what they need.</div>
+        <div class="score">
+          <div class="dial" id="dial"><div id="pts">0</div></div>
+          <div class="learned">
+            <div id="l1"><b>Pain:</b> tailors pay late; $210 lost</div>
+            <div id="l2"><b>Pays now:</b> $50 a month in fees</div>
+            <div id="l3"><b>Would switch:</b> simple and safe</div>
+          </div>
+        </div>
+        <div class="grow">
+          <div class="k">Your startup's journey</div>
+          <div class="ladder" id="ladder"></div>
+        </div>
+      </section>
+
+      <div class="touch" id="touch"></div>
+      <div class="ripple" id="ripple"></div>
+
+      <!-- end -->
+      <section class="full end" id="end">
+        <div class="brandb">
+          <div class="trio">
+            <div class="face">
+              <svg
+                class="pt"
+                viewBox="0 0 100 100"
+                data-hair="braids"
+                data-skin="#f1c27d"
+                data-top="#55606e"
+                data-sprite="off"
+                aria-hidden="true"
+              >
+                <rect class="portrait-bg" x="0" y="0" width="100" height="100"></rect>
+                <rect
+                  data-part="bg"
+                  x="0"
+                  y="0"
+                  width="100"
+                  height="100"
+                  rx="0"
+                  fill="rgb(224,226,229)"
+                ></rect>
+                <g>
+                  <path
+                    data-part="hair"
+                    d="M28.4,44 C27.4,22 72.6,22 71.6,44 L71.6,88 L63.4,88 L63.4,60 L36.6,60 L36.6,88 L28.4,88 Z"
+                    fill="#d6a85c"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M28.4,64 L32.5,67"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M28.4,70 L32.5,73"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M28.4,76 L32.5,79"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M28.4,82 L32.5,85"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M32.5,64 L36.6,67"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M32.5,70 L36.6,73"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M32.5,76 L36.6,79"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M32.5,82 L36.6,85"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M63.4,64 L67.5,67"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M63.4,70 L67.5,73"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M63.4,76 L67.5,79"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M63.4,82 L67.5,85"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M67.5,64 L71.6,67"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M67.5,70 L71.6,73"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M67.5,76 L71.6,79"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M67.5,82 L71.6,85"
+                    fill="none"
+                    stroke="rgb(221,184,121)"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="top"
+                    d="M14,100 C14,86 26,80 40,78 L60,78 C74,80 86,86 86,100 Z"
+                    fill="#55606e"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hood"
+                    d="M38,78 C40,87 60,87 62,78"
+                    fill="none"
+                    stroke="rgb(66,75,86)"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="strings"
+                    d="M46,86 L45,96 M54,86 L55,96"
+                    fill="none"
+                    stroke="#f8fafc"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="neck"
+                    d="M43,64 L57,64 L57,80 C54,83 46,83 43,80 Z"
+                    fill="rgb(207,167,108)"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="ear"
+                    cx="32"
+                    cy="51"
+                    rx="3.5"
+                    ry="5"
+                    fill="rgb(207,167,108)"
+                  ></ellipse>
+                  <ellipse
+                    data-part="ear"
+                    cx="68"
+                    cy="51"
+                    rx="3.5"
+                    ry="5"
+                    fill="rgb(207,167,108)"
+                  ></ellipse>
+                  <ellipse
+                    data-part="earring"
+                    cx="32"
+                    cy="57"
+                    rx="1.6"
+                    ry="1.6"
+                    fill="#fbbf24"
+                  ></ellipse>
+                  <ellipse
+                    data-part="earring"
+                    cx="68"
+                    cy="57"
+                    rx="1.6"
+                    ry="1.6"
+                    fill="#fbbf24"
+                  ></ellipse>
+                  <path
+                    data-part="face"
+                    d="M31.5,44 C31.5,26 68.5,26 68.5,44 L68.5,51 C68.5,61 63,72 50,72 C37,72 31.5,61 31.5,51 Z"
+                    fill="#f1c27d"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="brow"
+                    d="M39,44 Q43,41.5 46,43.5"
+                    fill="none"
+                    stroke="#604c29"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="brow"
+                    d="M54,43.5 Q57,41.5 61,44"
+                    fill="none"
+                    stroke="#604c29"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="eye"
+                    cx="42.5"
+                    cy="49"
+                    rx="2"
+                    ry="2.4"
+                    fill="#1f2937"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye-shine"
+                    cx="43.2"
+                    cy="48.2"
+                    rx="0.6"
+                    ry="0.6"
+                    fill="#ffffff"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye"
+                    cx="57.5"
+                    cy="49"
+                    rx="2"
+                    ry="2.4"
+                    fill="#1f2937"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye-shine"
+                    cx="58.2"
+                    cy="48.2"
+                    rx="0.6"
+                    ry="0.6"
+                    fill="#ffffff"
+                  ></ellipse>
+                  <path
+                    data-part="nose"
+                    d="M50,50 Q48.5,55 50.5,56"
+                    fill="none"
+                    stroke="rgb(174,140,90)"
+                    stroke-width="1.3"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="cheek"
+                    opacity="0.18"
+                    cx="39"
+                    cy="56"
+                    rx="3"
+                    ry="1.6"
+                    fill="#f87171"
+                  ></ellipse>
+                  <ellipse
+                    data-part="cheek"
+                    opacity="0.18"
+                    cx="61"
+                    cy="56"
+                    rx="3"
+                    ry="1.6"
+                    fill="#f87171"
+                  ></ellipse>
+                  <path
+                    data-part="mouth"
+                    d="M45,61 Q50,65 55,61"
+                    fill="none"
+                    stroke="#9f1239"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M30.5,46 C29.4,25 70.6,25 69.5,46 C65.4,37 58.2,34 50,34 C41.8,34 34.6,37 30.5,46 Z"
+                    fill="#d6a85c"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="cornrow"
+                    d="M37.7,28 L37.7,38"
+                    fill="none"
+                    stroke="rgb(224,190,133)"
+                    stroke-width="1"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="cornrow"
+                    d="M43.8,28 L43.8,38"
+                    fill="none"
+                    stroke="rgb(224,190,133)"
+                    stroke-width="1"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="cornrow"
+                    d="M50,28 L50,38"
+                    fill="none"
+                    stroke="rgb(224,190,133)"
+                    stroke-width="1"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="cornrow"
+                    d="M56.2,28 L56.2,38"
+                    fill="none"
+                    stroke="rgb(224,190,133)"
+                    stroke-width="1"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="cornrow"
+                    d="M62.3,28 L62.3,38"
+                    fill="none"
+                    stroke="rgb(224,190,133)"
+                    stroke-width="1"
+                    stroke-linecap="round"
+                  ></path>
+                </g>
+              </svg>
+            </div>
+            <div class="face">
+              <svg
+                class="pt"
+                viewBox="0 0 100 100"
+                data-hair="long"
+                data-skin="#f1c27d"
+                data-top="#2b3a55"
+                data-sprite="off"
+                aria-hidden="true"
+              >
+                <rect class="portrait-bg" x="0" y="0" width="100" height="100"></rect>
+                <rect
+                  data-part="bg"
+                  x="0"
+                  y="0"
+                  width="100"
+                  height="100"
+                  rx="0"
+                  fill="rgb(217,220,224)"
+                ></rect>
+                <g>
+                  <path
+                    data-part="hair"
+                    d="M29,44 C27,22 73,22 71,44 L73,82 C66,86 60,84 58,80 L42,80 C40,84 34,86 27,82 Z"
+                    fill="#7a4b24"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="top"
+                    d="M14,100 C14,86 26,80 40,78 L60,78 C74,80 86,86 86,100 Z"
+                    fill="#2b3a55"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="shirt"
+                    d="M43,78 L57,78 L50,94 Z"
+                    fill="#f8fafc"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="lapel"
+                    d="M40,78 L50,96 L46,100 L36,82 Z"
+                    fill="rgb(34,46,68)"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="lapel"
+                    d="M60,78 L50,96 L54,100 L64,82 Z"
+                    fill="rgb(34,46,68)"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="neck"
+                    d="M43,64 L57,64 L57,80 C54,83 46,83 43,80 Z"
+                    fill="rgb(207,167,108)"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="ear"
+                    cx="32.5"
+                    cy="51"
+                    rx="3.5"
+                    ry="5"
+                    fill="rgb(207,167,108)"
+                  ></ellipse>
+                  <ellipse
+                    data-part="ear"
+                    cx="67.5"
+                    cy="51"
+                    rx="3.5"
+                    ry="5"
+                    fill="rgb(207,167,108)"
+                  ></ellipse>
+                  <ellipse
+                    data-part="earring"
+                    cx="32.5"
+                    cy="57"
+                    rx="1.6"
+                    ry="1.6"
+                    fill="#fbbf24"
+                  ></ellipse>
+                  <ellipse
+                    data-part="earring"
+                    cx="67.5"
+                    cy="57"
+                    rx="1.6"
+                    ry="1.6"
+                    fill="#fbbf24"
+                  ></ellipse>
+                  <path
+                    data-part="face"
+                    d="M32,44 C32,26 68,26 68,44 L68,51 C68,64 60,73 50,73 C40,73 32,64 32,51 Z"
+                    fill="#f1c27d"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="brow"
+                    d="M39,44 Q43,41.5 46,43.5"
+                    fill="none"
+                    stroke="#7a4b24"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="brow"
+                    d="M54,43.5 Q57,41.5 61,44"
+                    fill="none"
+                    stroke="#7a4b24"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="eye"
+                    cx="42.5"
+                    cy="49"
+                    rx="2"
+                    ry="2.4"
+                    fill="#1f2937"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye-shine"
+                    cx="43.2"
+                    cy="48.2"
+                    rx="0.6"
+                    ry="0.6"
+                    fill="#ffffff"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye"
+                    cx="57.5"
+                    cy="49"
+                    rx="2"
+                    ry="2.4"
+                    fill="#1f2937"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye-shine"
+                    cx="58.2"
+                    cy="48.2"
+                    rx="0.6"
+                    ry="0.6"
+                    fill="#ffffff"
+                  ></ellipse>
+                  <path
+                    data-part="nose"
+                    d="M50,50 Q48.5,55 50.5,56"
+                    fill="none"
+                    stroke="rgb(174,140,90)"
+                    stroke-width="1.3"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="cheek"
+                    opacity="0.18"
+                    cx="39"
+                    cy="56"
+                    rx="3"
+                    ry="1.6"
+                    fill="#f87171"
+                  ></ellipse>
+                  <ellipse
+                    data-part="cheek"
+                    opacity="0.18"
+                    cx="61"
+                    cy="56"
+                    rx="3"
+                    ry="1.6"
+                    fill="#f87171"
+                  ></ellipse>
+                  <path
+                    data-part="mouth"
+                    d="M45,61 Q50,65 55,61"
+                    fill="none"
+                    stroke="#9f1239"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M31,46 C29,24 71,24 69,46 C64,36 56,33 48,34 C42,35 36,38 33,46 Z"
+                    fill="#7a4b24"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="hair"
+                    d="M48,34 C54,32 62,34 66,40"
+                    fill="none"
+                    stroke="rgb(146,107,75)"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                  ></path>
+                  <rect
+                    data-part="glasses"
+                    opacity="0.25"
+                    x="37.5"
+                    y="45"
+                    width="10"
+                    height="8"
+                    rx="3"
+                    fill="#e0f2fe"
+                  ></rect>
+                  <rect
+                    data-part="glasses"
+                    opacity="0.25"
+                    x="52.5"
+                    y="45"
+                    width="10"
+                    height="8"
+                    rx="3"
+                    fill="#e0f2fe"
+                  ></rect>
+                  <rect
+                    data-part="frame"
+                    x="37.5"
+                    y="45"
+                    width="10"
+                    height="8"
+                    rx="3"
+                    fill="none"
+                    stroke="#111827"
+                    stroke-width="1.3"
+                  ></rect>
+                  <rect
+                    data-part="frame"
+                    x="52.5"
+                    y="45"
+                    width="10"
+                    height="8"
+                    rx="3"
+                    fill="none"
+                    stroke="#111827"
+                    stroke-width="1.3"
+                  ></rect>
+                  <path
+                    data-part="frame"
+                    d="M47.5,48.5 L52.5,48.5"
+                    fill="none"
+                    stroke="#111827"
+                    stroke-width="1.3"
+                    stroke-linecap="round"
+                  ></path>
+                </g>
+              </svg>
+            </div>
+            <div class="face">
+              <svg
+                class="pt"
+                viewBox="0 0 100 100"
+                data-hair="curly"
+                data-skin="#e0ac69"
+                data-top="#1f2633"
+                data-sprite="off"
+                aria-hidden="true"
+              >
+                <rect class="portrait-bg" x="0" y="0" width="100" height="100"></rect>
+                <rect
+                  data-part="bg"
+                  x="0"
+                  y="0"
+                  width="100"
+                  height="100"
+                  rx="0"
+                  fill="rgb(215,216,218)"
+                ></rect>
+                <g>
+                  <path
+                    data-part="top"
+                    d="M14,100 C14,86 26,80 40,78 L60,78 C74,80 86,86 86,100 Z"
+                    fill="#1f2633"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="shirt"
+                    d="M42,78 L58,78 L50,97 Z"
+                    fill="#f8fafc"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="lapel"
+                    d="M39,78 L50,98 L45,100 L34,83 Z"
+                    fill="rgb(24,30,40)"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="lapel"
+                    d="M61,78 L50,98 L55,100 L66,83 Z"
+                    fill="rgb(24,30,40)"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="pocket"
+                    d="M64,90 L71,89 L71,91 L64,92 Z"
+                    fill="#f8fafc"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="tie"
+                    d="M47.5,82 L52.5,82 L51.6,87 L48.4,87 Z"
+                    fill="rgb(130,23,23)"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="tie"
+                    d="M48.4,87 L51.6,87 L53.4,99 L50,100 L46.6,99 Z"
+                    fill="#991b1b"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="neck"
+                    d="M43,64 L57,64 L57,80 C54,83 46,83 43,80 Z"
+                    fill="rgb(193,148,90)"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="ear"
+                    cx="32"
+                    cy="51"
+                    rx="3.5"
+                    ry="5"
+                    fill="rgb(193,148,90)"
+                  ></ellipse>
+                  <ellipse
+                    data-part="ear"
+                    cx="68"
+                    cy="51"
+                    rx="3.5"
+                    ry="5"
+                    fill="rgb(193,148,90)"
+                  ></ellipse>
+                  <path
+                    data-part="face"
+                    d="M31.5,44 C31.5,26 68.5,26 68.5,44 L68.5,51 C68.5,61 63,72 50,72 C37,72 31.5,61 31.5,51 Z"
+                    fill="#e0ac69"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="brow"
+                    d="M39,44 Q43,41.5 46,43.5"
+                    fill="none"
+                    stroke="#0f0f0f"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  ></path>
+                  <path
+                    data-part="brow"
+                    d="M54,43.5 Q57,41.5 61,44"
+                    fill="none"
+                    stroke="#0f0f0f"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="eye"
+                    cx="42.5"
+                    cy="49"
+                    rx="2"
+                    ry="2.4"
+                    fill="#1f2937"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye-shine"
+                    cx="43.2"
+                    cy="48.2"
+                    rx="0.6"
+                    ry="0.6"
+                    fill="#ffffff"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye"
+                    cx="57.5"
+                    cy="49"
+                    rx="2"
+                    ry="2.4"
+                    fill="#1f2937"
+                  ></ellipse>
+                  <ellipse
+                    data-part="eye-shine"
+                    cx="58.2"
+                    cy="48.2"
+                    rx="0.6"
+                    ry="0.6"
+                    fill="#ffffff"
+                  ></ellipse>
+                  <path
+                    data-part="nose"
+                    d="M50,50 Q48.5,55 50.5,56"
+                    fill="none"
+                    stroke="rgb(161,124,76)"
+                    stroke-width="1.3"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="cheek"
+                    opacity="0.18"
+                    cx="39"
+                    cy="56"
+                    rx="3"
+                    ry="1.6"
+                    fill="#f87171"
+                  ></ellipse>
+                  <ellipse
+                    data-part="cheek"
+                    opacity="0.18"
+                    cx="61"
+                    cy="56"
+                    rx="3"
+                    ry="1.6"
+                    fill="#f87171"
+                  ></ellipse>
+                  <path
+                    data-part="mouth"
+                    d="M45,61 Q50,65 55,61"
+                    fill="none"
+                    stroke="rgb(139,107,65)"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  ></path>
+                  <ellipse
+                    data-part="hair"
+                    cx="35.6"
+                    cy="31"
+                    rx="6"
+                    ry="6"
+                    fill="#0f0f0f"
+                  ></ellipse>
+                  <ellipse
+                    data-part="hair"
+                    cx="41.8"
+                    cy="33"
+                    rx="6"
+                    ry="6"
+                    fill="#0f0f0f"
+                  ></ellipse>
+                  <ellipse
+                    data-part="hair"
+                    cx="47.9"
+                    cy="31"
+                    rx="6"
+                    ry="6"
+                    fill="#0f0f0f"
+                  ></ellipse>
+                  <ellipse
+                    data-part="hair"
+                    cx="54.1"
+                    cy="33"
+                    rx="6"
+                    ry="6"
+                    fill="#0f0f0f"
+                  ></ellipse>
+                  <ellipse
+                    data-part="hair"
+                    cx="60.3"
+                    cy="31"
+                    rx="6"
+                    ry="6"
+                    fill="#0f0f0f"
+                  ></ellipse>
+                  <ellipse
+                    data-part="hair"
+                    cx="64.4"
+                    cy="33"
+                    rx="6"
+                    ry="6"
+                    fill="#0f0f0f"
+                  ></ellipse>
+                  <path
+                    data-part="hair"
+                    d="M31.5,42 C31.5,32 68.5,32 68.5,42 C62.3,37 37.7,37 31.5,42 Z"
+                    fill="#0f0f0f"
+                    stroke-linecap="round"
+                  ></path>
+                </g>
+              </svg>
+            </div>
+          </div>
+          <svg viewBox="0 0 64 64">
+            <rect width="64" height="64" rx="14" fill="#0f766e" />
+            <path
+              d="M14 46 L30 30 L38 38 L52 20"
+              stroke="#fff"
+              stroke-width="6"
+              fill="none"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="52" cy="20" r="4" fill="#fbbf24" />
+          </svg>
+          <b>Runway</b><span>Build a startup. Back one. Run a bank.</span
+          ><span class="cta">Play free</span>
+        </div>
+        <div class="small">Runway · the startup life game</div>
+      </section>
+    </div>
+    <script>
+      {
+        const $ = (id) => document.getElementById(id);
+        const S = (s) => s * 1000;
+        const ease = 'cubic-bezier(.2,.8,.2,1)';
+        const pop = 'cubic-bezier(.2,1.4,.4,1)';
+        const anim = (el, frames, at, dur, easing = ease, fill = 'both') =>
+          el.animate(frames, { delay: S(at), duration: S(dur), fill, easing });
+        const show = (el, from, to, f = 0.35) => {
+          anim(el, [{ opacity: 0 }, { opacity: 1 }], from, f);
+          el.animate([{ opacity: 1 }, { opacity: 0 }], {
+            delay: S(to - f),
+            duration: S(f),
+            fill: 'forwards',
+          });
+        };
+        const enter = (el, at, dy = 16) =>
+          anim(
+            el,
+            [
+              { transform: `translateY(${dy}px)`, opacity: 0 },
+              { transform: 'none', opacity: 1 },
+            ],
+            at,
+            0.5,
+          );
+
+        // skyline (seeded, in the game's palette)
+        {
+          let s = 7;
+          const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+          let x = 0,
+            h = '';
+          const cols = ['#9fc6c0', '#7fb2ab', '#b9d6d1', '#8fbab4'];
+          while (x < 356) {
+            const w = 18 + r() * 26,
+              ht = 30 + r() * 70;
+            h += `<rect x="${x.toFixed(1)}" y="${(128 - ht).toFixed(1)}" width="${w.toFixed(1)}" height="${ht.toFixed(1)}" fill="${cols[Math.floor(r() * 4)]}" rx="2"/>`;
+            x += w + 3;
+          }
+          $('skyline').innerHTML = h;
+        }
+        // ladder of stages
+        {
+          const names = ['Idea', 'Customers', 'Fit', 'Seed', 'Growth', 'Series A', 'Exit'];
+          $('ladder').innerHTML = names
+            .map(
+              (n, i) =>
+                `<div class="rung" id="g${i}"><i style="height:${18 + i * 17}px"></i>${n}</div>`,
+            )
+            .join('');
+        }
+
+        // fingertip
+        const touch = $('touch'),
+          ripple = $('ripple');
+        let last = { x: 330, y: 470 };
+        const tap = (el, at, dx = 0.82) => {
+          const r = el.getBoundingClientRect();
+          const p = { x: r.left + r.width * dx, y: r.top + r.height / 2 };
+          anim(
+            touch,
+            [
+              { left: `${last.x}px`, top: `${last.y}px`, opacity: 0 },
+              { left: `${last.x}px`, top: `${last.y}px`, opacity: 1 },
+            ],
+            at - 1,
+            0.2,
+            'linear',
+            'forwards',
+          );
+          anim(
+            touch,
+            [
+              { left: `${last.x}px`, top: `${last.y}px` },
+              { left: `${p.x}px`, top: `${p.y}px` },
+            ],
+            at - 0.8,
+            0.6,
+            'cubic-bezier(.65,0,.35,1)',
+            'forwards',
+          );
+          anim(
+            touch,
+            [{ transform: 'scale(1)' }, { transform: 'scale(.72)' }, { transform: 'scale(1)' }],
+            at - 0.15,
+            0.3,
+            ease,
+            'none',
+          );
+          anim(
+            ripple,
+            [
+              { left: `${p.x}px`, top: `${p.y}px`, opacity: 0.95, transform: 'scale(.6)' },
+              { left: `${p.x}px`, top: `${p.y}px`, opacity: 0, transform: 'scale(2.4)' },
+            ],
+            at - 0.05,
+            0.5,
+            ease,
+            'none',
+          );
+          anim(touch, [{ opacity: 1 }, { opacity: 0 }], at + 0.35, 0.25, 'linear', 'forwards');
+          last = p;
+        };
+        const pick = (el, at) =>
+          anim(
+            el,
+            [
+              { borderColor: 'transparent', transform: 'scale(1)' },
+              { borderColor: '#0f766e', transform: 'scale(1.03)' },
+              { borderColor: '#0f766e', transform: 'scale(1)' },
+            ],
+            at,
+            0.4,
+          );
+
+        // timeline
+        anim(
+          $('intro'),
+          [{ opacity: 1 }, { opacity: 1 }, { opacity: 0 }],
+          0,
+          3.0,
+          'linear',
+          'forwards',
+        );
+        anim(
+          $('intro').firstElementChild,
+          [
+            { transform: 'scale(.8)', opacity: 0 },
+            { transform: 'none', opacity: 1 },
+          ],
+          0.2,
+          0.6,
+          pop,
+        );
+
+        // 1 · 3.0–7.6
+        show($('s1'), 2.8, 7.6);
+        ['p-founder', 'p-investor', 'p-banker'].forEach((id, i) => enter($(id), 3.2 + i * 0.25));
+        tap($('p-founder'), 5.6);
+        pick($('p-founder'), 5.6);
+        anim(
+          $('tick'),
+          [
+            { opacity: 0, transform: 'scale(.3)' },
+            { opacity: 1, transform: 'none' },
+          ],
+          5.7,
+          0.4,
+          pop,
+        );
+        anim($('p-investor'), [{ opacity: 1 }, { opacity: 0.45 }], 6.0, 0.4);
+        anim($('p-banker'), [{ opacity: 1 }, { opacity: 0.45 }], 6.0, 0.4);
+
+        // 2 · 7.6–12.4
+        show($('s2'), 7.6, 12.4);
+        [...$('s2').querySelectorAll('.co > *')].forEach((el, i) => enter(el, 7.9 + i * 0.3));
+        anim($('drain'), [{ width: '55%' }, { width: '22%' }], 9.0, 2.6, 'linear');
+        anim(
+          $('goal'),
+          [{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }],
+          10.8,
+          0.5,
+        );
+        tap($('goal'), 11.4, 0.9);
+
+        // 3 · 12.4–16.8
+        show($('s3'), 12.4, 16.8);
+        enter($('s3').querySelector('.city'), 12.6);
+        [...$('s3').querySelectorAll('.ride')].forEach((el, i) => enter(el, 13.0 + i * 0.18));
+        tap($('r-cycle'), 14.6);
+        pick($('r-cycle'), 14.6);
+        anim(
+          $('rider'),
+          [{ left: '30px' }, { left: '300px' }],
+          14.9,
+          1.7,
+          'cubic-bezier(.45,0,.55,1)',
+        );
+
+        // 4 · 16.8–20.8
+        show($('s4'), 16.8, 20.8);
+        enter($('s4').querySelector('.stall'), 17.0);
+        anim(
+          $('who'),
+          [
+            { transform: 'scale(.3)', opacity: 0 },
+            { transform: 'none', opacity: 1 },
+          ],
+          17.5,
+          0.5,
+          pop,
+        );
+        enter($('s4').querySelector('.namecard'), 17.9);
+        enter($('hello'), 18.6, 10);
+
+        // 5 · 20.8–26.4
+        show($('s5'), 20.8, 26.4);
+        ['qa', 'qb', 'qc'].forEach((id, i) => enter($(id), 21.0 + i * 0.25));
+        ['ta', 'tb', 'tc'].forEach((id, i) =>
+          anim(
+            $(id),
+            [
+              { opacity: 0, transform: 'scale(.7)' },
+              { opacity: 1, transform: 'none' },
+            ],
+            22.2 + i * 0.35,
+            0.35,
+            pop,
+          ),
+        );
+        tap($('qb'), 23.8);
+        pick($('qb'), 23.8);
+        anim($('qa'), [{ opacity: 1 }, { opacity: 0.4 }], 24.0, 0.3);
+        anim($('qc'), [{ opacity: 1 }, { opacity: 0.4 }], 24.0, 0.3);
+        enter($('ans'), 24.4, 12);
+
+        // 6 · 26.4–31.0
+        show($('s6'), 26.4, 31.0);
+        enter($('s6').querySelector('.score'), 26.6);
+        anim($('dial'), [{ '--s': '0%' }, { '--s': '65%' }], 27.0, 1.2);
+        {
+          const pts = $('pts');
+          const n0 = 27.0,
+            dur = 1.2;
+          // the score counts up with the dial (driven by the page clock, so it films exactly)
+          const t0 = performance.now();
+          const tick = () => {
+            const t = (performance.now() - t0) / 1000 - n0;
+            const v = Math.max(0, Math.min(65, Math.round(65 * (t / dur))));
+            pts.textContent = v < 65 ? String(v) : '65';
+            if (t < dur + 0.1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }
+        ['l1', 'l2', 'l3'].forEach((id, i) =>
+          anim(
+            $(id),
+            [
+              { opacity: 0, transform: 'translateX(12px)' },
+              { opacity: 1, transform: 'none' },
+            ],
+            27.8 + i * 0.3,
+            0.35,
+          ),
+        );
+        enter($('s6').querySelector('.grow'), 28.6);
+        for (let i = 0; i < 7; i++) {
+          anim($(`g${i}`), [{ color: '#a79e92' }, { color: '#1c1814' }], 29.0 + i * 0.2, 0.2);
+          anim(
+            $(`g${i}`).firstChild,
+            [
+              { background: '#e6ddd0', transform: 'scaleY(.6)' },
+              { background: '#0f766e', transform: 'scaleY(1.08)' },
+              { background: '#0f766e', transform: 'none' },
+            ],
+            29.0 + i * 0.2,
+            0.4,
+          );
+        }
+
+        // end · 31.0
+        anim($('end'), [{ opacity: 0 }, { opacity: 1 }], 31.0, 0.5);
+        anim(
+          $('end').firstElementChild,
+          [
+            { transform: 'scale(.85)', opacity: 0 },
+            { transform: 'none', opacity: 1 },
+          ],
+          31.2,
+          0.6,
+          pop,
+        );
+      }
+    </script>
+  </body>
+</html>
