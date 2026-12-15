@@ -23,7 +23,9 @@ import {
   DESIGNER_LUXURY_NOTE,
   designerLuxuryOn,
   ROUND8_NOTE,
+  ROUND9_NOTE,
   round8On,
+  round9On,
   branchesOn,
   dealNeedsOn,
   customersOn,
@@ -152,8 +154,11 @@ describe('the world on a key-value store', () => {
     expect(fresh.current.version).toBe(before);
   });
 
-  it('the release note switches on round 8, designer luxury, market liquidity, branches you can run, what customers need, customers you can see, round 7 gameplay, the feedback round, bankers, more games, city places, investor deal flow, the investor career, jobs, life bars, exits and decision events, and keeps quizzes on the bank', () => {
-    expect(RELEASE_NOTE.id).toBe(ROUND8_NOTE);
+  it('the release note switches on round 9, round 8, designer luxury, market liquidity, branches you can run, what customers need, customers you can see, round 7 gameplay, the feedback round, bankers, more games, city places, investor deal flow, the investor career, jobs, life bars, exits and decision events, and keeps quizzes on the bank', () => {
+    expect(RELEASE_NOTE.id).toBe(ROUND9_NOTE);
+    expect(round9On({ announcements: [RELEASE_NOTE.id] } as unknown as World)).toBe(true);
+    // Round 8 came first: its note alone doesn't switch on round 9.
+    expect(round9On({ announcements: [ROUND8_NOTE] } as unknown as World)).toBe(false);
     expect(round8On({ announcements: [RELEASE_NOTE.id] } as unknown as World)).toBe(true);
     expect(designerLuxuryOn({ announcements: [RELEASE_NOTE.id] } as unknown as World)).toBe(true);
     // Designer luxury came first: its note alone doesn't switch on round 8.

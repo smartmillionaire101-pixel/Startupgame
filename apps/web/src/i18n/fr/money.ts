@@ -97,6 +97,8 @@ export const money: Record<string, string> = {
   'Last: {stage}': 'Dernier : {stage}',
   'No outside money yet': 'Pas encore de fonds extérieurs',
   'Model valuation': 'Valorisation modèle',
+  'Stock market value': 'Valeur en bourse',
+  '{price} a share': '{price} par action',
   '{n}x ARR': '{n}x l’ARR',
   'Pre-revenue: team and market': 'Pré-revenus : équipe et marché',
   'AI investors': 'Investisseurs IA',

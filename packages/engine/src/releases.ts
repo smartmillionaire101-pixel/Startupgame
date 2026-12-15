@@ -226,6 +226,17 @@ export const DESIGNER_LUXURY_NOTE = 'release-2026-12-07-designer-luxury';
  */
 export const ROUND8_NOTE = 'release-2026-12-09-feedback-round8';
 
+/**
+ * Feedback round 9 (a player: "company valuation is £109m but in the market
+ * it's showing £50m ... the mathematics did not carry over to the market",
+ * and "it says I should sell in the market tab but it doesn't allow").
+ * A listed company's fair price starts from its listing value, which fades
+ * as its own sales and profit take over, instead of dropping to them at the
+ * first month end. Insiders' quiet period is the last tenth of a month
+ * instead of the last quarter, and says when trading opens again.
+ */
+export const ROUND9_NOTE = 'release-2026-12-15-feedback-round9';
+
 /** Every behaviour-switching note, oldest first. */
 export const RELEASES = [
   JOURNEY_EVENTS_NOTE,
@@ -247,6 +258,7 @@ export const RELEASES = [
   LIQUIDITY_NOTE,
   DESIGNER_LUXURY_NOTE,
   ROUND8_NOTE,
+  ROUND9_NOTE,
 ] as const;
 
 /** Is `note` (or any later release note) in this world's log? */
@@ -274,3 +286,4 @@ export const founderExitsOn = (w: World): boolean => releaseOn(w, FOUNDER_EXITS_
 export const liquidityOn = (w: World): boolean => releaseOn(w, LIQUIDITY_NOTE);
 export const designerLuxuryOn = (w: World): boolean => releaseOn(w, DESIGNER_LUXURY_NOTE);
 export const round8On = (w: World): boolean => releaseOn(w, ROUND8_NOTE);
+export const round9On = (w: World): boolean => releaseOn(w, ROUND9_NOTE);

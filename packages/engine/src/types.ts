@@ -639,6 +639,8 @@ export interface IpoState {
   basis?: Record<Id, number>;
   /** New money the listing raised for the company. */
   raised?: number;
+  /** Round 9: the listing price, the anchor the market's fair price fades from. */
+  listPrice?: number;
 }
 
 /** A founder's sale of existing shares (no new shares are issued). */

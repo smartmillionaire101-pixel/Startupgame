@@ -64,6 +64,12 @@ export const capital: Record<string, string> = {
   'List at about {p} a share': 'Entrer en Bourse à environ {p} par action',
   'The bankers are preparing the listing until month {n}.':
     'Les banquiers préparent l’introduction jusqu’au mois {n}.',
+  'The bankers need one more month to prepare the listing.':
+    'Les banquiers ont besoin d’un mois de plus pour préparer l’introduction.',
+  'The bankers need {n} more months to prepare the listing.':
+    'Les banquiers ont besoin de {n} mois de plus pour préparer l’introduction.',
+  'Listed. To sell your shares, open {name} on the Markets tab and use Sell.':
+    'Cotée. Pour vendre vos actions, ouvrez {name} dans l’onglet Marchés et utilisez Vendre.',
   'Listed. Sell your shares on the Markets tab after the lock-up.':
     'Cotée. Vendez vos actions dans l’onglet Marchés après la période de blocage.',
   'Secondary sale': 'Vente secondaire',

@@ -244,14 +244,18 @@ function IpoChecklist({ e }: { e: ExitOpt }) {
           </Button>
         ) : (
           <p className="small">
-            {t('The bankers are preparing the listing until month {n}.', {
-              n: ipo.readyMonth ?? 0,
-            })}
+            {(ipo.readyMonth ?? 0) - ipo.month <= 1
+              ? t('The bankers need one more month to prepare the listing.')
+              : t('The bankers need {n} more months to prepare the listing.', {
+                  n: (ipo.readyMonth ?? 0) - ipo.month,
+                })}
           </p>
         )
       ) : (
         <p className="small">
-          {t('Listed. Sell your shares on the Markets tab after the lock-up.')}
+          {t('Listed. To sell your shares, open {name} on the Markets tab and use Sell.', {
+            name: e.name,
+          })}
         </p>
       )}
     </div>
@@ -842,9 +846,11 @@ function SellShares({ x }: { x: Listed }) {
           label: bpsText(b),
         }))}
       />
+      {x.trade?.blackout && <p className="warn small">{tx(x.trade.blackout)}</p>}
       <Button
         size="sm"
         variant="secondary"
+        disabled={!!x.trade?.blackout}
         onClick={() =>
           void send(
             { type: 'shares.sell', companyId: x.companyId, pctBps: bps },

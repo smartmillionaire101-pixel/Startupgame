@@ -310,6 +310,21 @@ export const engineTexts: Record<string, string> = {
     'Vos actions sont bloquées encore {n} mois : les premiers actionnaires ne peuvent pas vendre juste après l’entrée en bourse.',
   'Update from your feedback. After your company lists on the stock market, your shares are locked up for one month instead of six, and if you are waiting out a lock-up now, it ends a month after your listing. Your shares and Money screens now say how long is left (“You can sell next month”) instead of a month number. Refresh to get it; your game is saved.':
     'Mise à jour suite à vos retours. Après l’entrée en bourse de votre entreprise, vos actions sont bloquées un mois au lieu de six, et si vous attendez la fin d’un blocage, il se termine un mois après votre cotation. Vos écrans Actions et Argent indiquent maintenant le temps restant (« Vendables le mois prochain ») au lieu d’un numéro de mois. Actualisez pour en profiter ; votre partie est sauvegardée.',
+  // ---- Round 9: listed companies keep their value, a shorter quiet period
+  'Update from your feedback. A company that lists on the stock market now keeps its value: its share price starts from the listing price and moves with its own sales and profit, instead of dropping at the first month end. If your company is already listed, its price climbs back toward its listing price. Founders can sell their shares at any time except the last tenth of each month, just before results, and the screen says when you can sell again. Refresh to get it; your game is saved.':
+    'Mise à jour suite à vos retours. Une entreprise qui entre en bourse garde maintenant sa valeur : son cours part du prix d’introduction et évolue avec ses propres ventes et bénéfices, au lieu de chuter à la première fin de mois. Si votre entreprise est déjà cotée, son cours remonte vers son prix d’introduction. Les fondateurs peuvent vendre leurs actions à tout moment, sauf pendant le dernier dixième de chaque mois, juste avant les résultats, et l’écran indique quand vous pourrez vendre à nouveau. Actualisez pour en profiter ; votre partie est sauvegardée.',
+  '{company} reports its results at month end: insiders can trade again in a few minutes.':
+    '{company} publie ses résultats en fin de mois : les initiés pourront de nouveau négocier dans quelques minutes.',
+  '{company} reports its results at month end: insiders can trade again in about {n} minutes.':
+    '{company} publie ses résultats en fin de mois : les initiés pourront de nouveau négocier dans environ {n} minutes.',
+  '{company} reports its results at month end: insiders can trade again in about an hour.':
+    '{company} publie ses résultats en fin de mois : les initiés pourront de nouveau négocier dans environ une heure.',
+  '{company} reports its results at month end: insiders can trade again in about {n} hours.':
+    '{company} publie ses résultats en fin de mois : les initiés pourront de nouveau négocier dans environ {n} heures.',
+  'The bankers are preparing {company} for the stock market. You can list in {n} months.':
+    'Les banquiers préparent l’entrée en bourse de {company}. Vous pourrez être coté dans {n} mois.',
+  'The bankers need one more month.': 'Les banquiers ont besoin d’un mois de plus.',
+  'The bankers need {n} more months.': 'Les banquiers ont besoin de {n} mois de plus.',
   'Your {company} lock-up is over: you can sell shares on the market now.':
     'Votre période de blocage sur {company} est terminée : vous pouvez vendre vos actions en bourse.',
   'Order filled: {side} {n} {company} shares at {price}.':

@@ -237,32 +237,52 @@ function Raise({
   };
   return (
     <>
-      <div className="kpis">
-        <Stat
-          label={t('Raising')}
-          value={stageLabel(c.nextStage)}
-          hint={
-            c.lastRound
-              ? t('Last: {stage}', { stage: stageLabel(c.lastRound) })
-              : t('No outside money yet')
-          }
-        />
-        <Stat
-          label={t('Model valuation')}
-          value={money(c.valuation.value, cur)}
-          hint={
-            !c.valuation.arr
-              ? t('Pre-revenue: team and market')
-              : c.valuation.fromRevenue < 0.5
-                ? // Early rounds are priced mostly on the team and the market: a
-                  // revenue multiple would read as nonsense (₦425m on ₦1m ARR).
-                  t('Mostly team and market at this stage · ARR {arr}', {
-                    arr: money(c.valuation.arr, cur),
-                  })
-                : t('{n}x ARR', { n: (c.valuation.value / c.valuation.arr).toFixed(1) })
-          }
-        />
-      </div>
+      {c.listed ? (
+        // Listed: the market's value, so this screen and the stock market agree.
+        <div className="kpis">
+          <Stat
+            label={t('Stock market value')}
+            value={money(c.listed.marketCap, cur)}
+            hint={t('{price} a share', { price: money(Math.round(c.listed.price), cur) })}
+          />
+          <Stat
+            label={t('Raising')}
+            value={stageLabel(c.nextStage)}
+            hint={
+              c.lastRound
+                ? t('Last: {stage}', { stage: stageLabel(c.lastRound) })
+                : t('No outside money yet')
+            }
+          />
+        </div>
+      ) : (
+        <div className="kpis">
+          <Stat
+            label={t('Raising')}
+            value={stageLabel(c.nextStage)}
+            hint={
+              c.lastRound
+                ? t('Last: {stage}', { stage: stageLabel(c.lastRound) })
+                : t('No outside money yet')
+            }
+          />
+          <Stat
+            label={t('Model valuation')}
+            value={money(c.valuation.value, cur)}
+            hint={
+              !c.valuation.arr
+                ? t('Pre-revenue: team and market')
+                : c.valuation.fromRevenue < 0.5
+                  ? // Early rounds are priced mostly on the team and the market: a
+                    // revenue multiple would read as nonsense (₦425m on ₦1m ARR).
+                    t('Mostly team and market at this stage · ARR {arr}', {
+                      arr: money(c.valuation.arr, cur),
+                    })
+                  : t('{n}x ARR', { n: (c.valuation.value / c.valuation.arr).toFixed(1) })
+            }
+          />
+        </div>
+      )}
       <div className="row">
         <Button variant="subtle" onClick={() => onTab('fund')}>
           {t('Compare all ways to fund your company')}

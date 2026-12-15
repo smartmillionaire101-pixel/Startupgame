@@ -3,7 +3,10 @@
  * game plays. Bump `id` for each new note; the engine sends each id once.
  *
  * Logging a note is also a switch (see the engine's releases.ts): this one
- * turns on round 8 (a one-month lock-up after a listing, lock-ups already
+ * turns on round 9 (a listing keeps its value: the market's fair price fades
+ * from the listing value instead of dropping at the first month end, and the
+ * insiders' quiet period is the last tenth of a month and says when it ends)
+ * and, being later, round 8 (a one-month lock-up after a listing, lock-ups already
  * set cut to a month, and screens that say how long is left) and, being
  * later, designer luxury (the interior designer fits every plan to your
  * cash or draws up the full budget on instalments, a Designer tier of
@@ -46,13 +49,15 @@
  * events, Founder Journey 5 (exits) and 4a (decision events and visible
  * rivals) for new worlds.
  */
-import { ROUND8_NOTE } from '@runway/engine';
+import { ROUND9_NOTE } from '@runway/engine';
 
 export const RELEASE_NOTE = {
-  id: ROUND8_NOTE,
+  id: ROUND9_NOTE,
   text:
-    'Update from your feedback. After your company lists on the stock market, your shares are ' +
-    'locked up for one month instead of six, and if you are waiting out a lock-up now, it ends a ' +
-    'month after your listing. Your shares and Money screens now say how long is left (“You can ' +
-    'sell next month”) instead of a month number. Refresh to get it; your game is saved.',
+    'Update from your feedback. A company that lists on the stock market now keeps its value: ' +
+    'its share price starts from the listing price and moves with its own sales and profit, ' +
+    'instead of dropping at the first month end. If your company is already listed, its price ' +
+    'climbs back toward its listing price. Founders can sell their shares at any time except ' +
+    'the last tenth of each month, just before results, and the screen says when you can sell ' +
+    'again. Refresh to get it; your game is saved.',
 } as const;
