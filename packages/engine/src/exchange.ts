@@ -29,7 +29,7 @@ import { achieve, getCompany, getMarket, holderAccount, isEstablished, notify } 
 import { newId } from './ids.js';
 import { account, costIn, pay, payExact, transfer, withTx } from './ledger.js';
 import { formatMoney } from './money.js';
-import { investorOn, liquidityOn } from './releases.js';
+import { investorOn, liquidityOn, round9On } from './releases.js';
 import { LIQUIDITY, bookOf, capacityOf, liquidityQuote, settleLiquidity } from './liquidity.js';
 import { buyLimitShares, homeFirst, homeMarketOf } from './stocks.js';
 import type {
@@ -120,10 +120,29 @@ function blackoutReason(world: World, p: Player, c: Company, now?: number): stri
   )
     return `${c.name} has an open offer to buy it: insiders can’t trade until it’s settled.`;
   const m = getMarket(world, c.market);
-  if (now !== undefined && m.settledAt !== undefined && m.monthMs)
-    if (now >= m.settledAt + m.monthMs * 0.75)
-      return `${c.name} reports at month end: insiders can’t trade in the last week before results.`;
+  if (now !== undefined && m.settledAt !== undefined && m.monthMs) {
+    // Round 9: the last tenth of a month (not a quarter), and when it opens again.
+    const quiet = round9On(world) ? 0.9 : 0.75;
+    const end = m.settledAt + m.monthMs;
+    if (now >= m.settledAt + m.monthMs * quiet)
+      return round9On(world)
+        ? quietPeriod(c.name, end - now)
+        : `${c.name} reports at month end: insiders can’t trade in the last week before results.`;
+  }
   return null;
+}
+
+/** Round 9: the quiet period's message, with the real time left until trading opens again. */
+export function quietPeriod(name: string, ms: number): string {
+  const minutes = Math.ceil(Math.max(0, ms) / 60_000);
+  if (minutes <= 5)
+    return `${name} reports its results at month end: insiders can trade again in a few minutes.`;
+  if (minutes < 60)
+    return `${name} reports its results at month end: insiders can trade again in about ${Math.round(minutes / 5) * 5} minutes.`;
+  const hours = Math.round(minutes / 60);
+  return hours === 1
+    ? `${name} reports its results at month end: insiders can trade again in about an hour.`
+    : `${name} reports its results at month end: insiders can trade again in about ${hours} hours.`;
 }
 
 // ---------------------------------------------------------------- hooks for shares.buy / shares.sell

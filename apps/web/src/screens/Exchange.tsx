@@ -300,7 +300,7 @@ function ListingRow({
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={mode === 'limit' && lim <= 0}
+                disabled={(mode === 'limit' && lim <= 0) || !!x.blackout}
                 onClick={() =>
                   void send(
                     mode === 'market' || fund

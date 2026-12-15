@@ -46,7 +46,7 @@ import {
 import { fundCanInvest } from './lpfunds.js';
 import { distributeFund } from './funds.js';
 import { applyStarEvent } from './stars.js';
-import { feedbackOn, founderExitsOn, liquidityOn, round8On } from './releases.js';
+import { feedbackOn, founderExitsOn, liquidityOn, round8On, round9On } from './releases.js';
 import {
   applyFill,
   bookOf,
@@ -661,7 +661,9 @@ export function prepareIpo(world: World, me: Player, c: Company) {
     notify(world, fid, {
       month: m.month,
       kind: 'deal',
-      text: `The bankers are preparing ${c.name} for the stock market. You can list from month ${c.ipo.readyMonth}.`,
+      text: round9On(world)
+        ? `The bankers are preparing ${c.name} for the stock market. You can list in ${EXITS.ipo.prepMonths} months.`
+        : `The bankers are preparing ${c.name} for the stock market. You can list from month ${c.ipo.readyMonth}.`,
     });
   achieve(world, me, 'founder.ipo-prep', 'Started the IPO path', m.month);
   return { readyMonth: c.ipo.readyMonth, fee };
@@ -687,7 +689,11 @@ export function listCompany(world: World, me: Player, c: Company, hint?: number)
   ensure(
     m.month >= ipo.readyMonth,
     'ipo.notYet',
-    `The bankers need until month ${ipo.readyMonth}.`,
+    !round9On(world)
+      ? `The bankers need until month ${ipo.readyMonth}.`
+      : ipo.readyMonth - m.month === 1
+        ? 'The bankers need one more month.'
+        : `The bankers need ${ipo.readyMonth - m.month} more months.`,
   );
   ensure(ipoReady(world, c), 'ipo.notReady', 'The checklist slipped: fix it before listing.');
   const fair = listingPrice(world, c);
@@ -717,6 +723,8 @@ export function listCompany(world: World, me: Player, c: Company, hint?: number)
     lockups,
     basis: {},
     raised,
+    // Round 9: the market's fair price starts from here (liquidity.ts listingAnchor).
+    ...(round9On(world) ? { listPrice: price } : {}),
   });
   const outlet = m.outlets.find((o) => o.type === 'national') ?? m.outlets[0];
   publish(world, {

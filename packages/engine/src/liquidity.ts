@@ -42,7 +42,7 @@ import type { Company, ExchangeState, Id, LiquidityState, MarketState, World } f
 import { getMarket, isEstablished, nextStage } from './helpers.js';
 import { account, transfer, withTx } from './ledger.js';
 import { clamp, lerp } from './math.js';
-import { liquidityOn } from './releases.js';
+import { liquidityOn, round9On } from './releases.js';
 import { valueCompany } from './valuation.js';
 
 /** Every number of the market makers' model in one place. */
@@ -86,6 +86,12 @@ export const LIQUIDITY = {
   growthRange: [0.6, 2.5] as const,
   /** Net cash counts at this share in fair value. */
   cashWeight: 0.8,
+  /**
+   * Round 9: a player's listing anchors fair value at its listing value, and
+   * the anchor fades by this share a month (about a third left after 15
+   * months) as the company's own sales and profit take over.
+   */
+  anchorFade: 0.93,
   /** Buybacks: below this share of fair value, up to this much of last month's profit and cash. */
   buybackBelow: 0.9,
   buybackProfit: 0.3,
@@ -170,7 +176,24 @@ export function fairPrice(world: World, c: Company): number {
   const op = Math.max(fundamentals, model * 0.6);
   const equity =
     L.modelWeight * model + (1 - L.modelWeight) * op + L.cashWeight * netCash(world, c);
-  return equity / fd;
+  return Math.max(equity, listingAnchor(world, c)) / fd;
+}
+
+/**
+ * Round 9: what a player's listing still holds up (local minor units): the
+ * company's value at its listing price, fading month by month. A listing is
+ * priced on the same model as its funding rounds, so without this its price
+ * fell to sales and profit alone at the first month end ("£109m, then £50m
+ * on the market"). Zero for AI companies and before round 9.
+ */
+export function listingAnchor(world: World, c: Company): number {
+  const ipo = c.ipo;
+  if (!round9On(world) || c.ai || ipo?.status !== 'listed') return 0;
+  // Listings before round 9 kept the listing price as the first of their history.
+  const listPrice = ipo.listPrice ?? ipo.history?.[0] ?? 0;
+  if (listPrice <= 0) return 0;
+  const months = Math.max(0, getMarket(world, c.market).month - (ipo.listedMonth ?? 0));
+  return listPrice * fullyDiluted(c.capTable) * L.anchorFade ** months;
 }
 
 // ---------------------------------------------------------------- the book

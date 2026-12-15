@@ -312,7 +312,8 @@ export function SellBox({
       <Button
         variant="secondary"
         className="stock-sell-go"
-        disabled={shares <= 0 || plan.shares <= 0}
+        // In the insiders' quiet period the sale would be refused: say so, don't offer it.
+        disabled={shares <= 0 || plan.shares <= 0 || !!x.blackout}
         onClick={() =>
           void send(
             { type: 'shares.sell', companyId: x.companyId, pctBps: bps },

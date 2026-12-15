@@ -60,7 +60,7 @@ import { gamesView } from './games.js';
 import { BACKGROUNDS, LIFESTYLE_TIERS } from './data/characters.js';
 import { INDUSTRY_LABEL } from './data/industries.js';
 import { rulesFor } from './data/rules.js';
-import { markValue, ownership, waterfall } from './captable.js';
+import { fullyDiluted, markValue, ownership, waterfall } from './captable.js';
 import { clockView, gameDate } from './clock.js';
 import {
   FURLOUGH_PAY,
@@ -320,6 +320,17 @@ export function companyDetail(world: World, c: Company, viewerId: Id | null = nu
       lastPostMoney: c.capTable.lastPostMoney,
     },
     valuation,
+    /**
+     * Round 9: a listed company's market value, which screens show in place
+     * of the private valuation model (null before it lists).
+     */
+    listed:
+      c.ipo?.status === 'listed'
+        ? {
+            price: c.ipo.price ?? 0,
+            marketCap: Math.round((c.ipo.price ?? 0) * fullyDiluted(c.capTable)),
+          }
+        : null,
     nextStage: stage,
     finance: {
       history: c.finance.history,
