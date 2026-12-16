@@ -12,6 +12,8 @@ import { lockupLabel } from './lockup';
 import { useView } from '../store';
 import { Bar, Button, Card, Empty, Field, ListRow, Pill, Segmented, Stat } from '../ui';
 import { FoundCompany } from './Me';
+import { BecomeInvestor } from './BecomeInvestor';
+import { useLeaveTo } from '../phone/bus';
 import { ReviewInvestors } from './Pipeline';
 import { CompanyAnalysis, ExchangeChips, ExchangeHead, OtherExchanges, StockRow } from './Stocks';
 import './capital.css';
@@ -1234,10 +1236,14 @@ function PathCard({
   );
 }
 
-function AllocatorHub({ open }: { open?: (app: 'invest') => void }) {
+function AllocatorHub() {
   const { view } = useView();
+  const leave = useLeaveTo();
   const a = view.capital?.allocator;
   if (!a) return null;
+  // Player feedback: both paths opened the Invest app, which shows a founder
+  // their own cap table. A founder switches to investing here first.
+  const founder = view.me.role === 'founder';
   return (
     <>
       <Card title={t('The Capital Allocator')} sub={t('Chapter 7')}>
@@ -1256,9 +1262,11 @@ function AllocatorHub({ open }: { open?: (app: 'invest') => void }) {
           'Back founders with your own money. Most startups fail; a few winners pay for the rest. Your money is locked up for years.',
         )}
       >
-        {open && (
-          <Button variant="secondary" onClick={() => open('invest')}>
-            {t('Open the Invest app')}
+        {founder ? (
+          <BecomeInvestor />
+        ) : (
+          <Button variant="secondary" onClick={() => leave({ kind: 'tab', tab: 'deals' })}>
+            {t('See startups raising money')}
           </Button>
         )}
       </PathCard>
@@ -1269,9 +1277,16 @@ function AllocatorHub({ open }: { open?: (app: 'invest') => void }) {
           'Invest other people’s money: fees and a share of the profits, but your investors expect returns.',
         )}
       >
-        {open && (
-          <Button variant="secondary" onClick={() => open('invest')}>
-            {t('Raise a fund')}
+        {founder ? (
+          <>
+            <p className="small muted">
+              {t('First become an investor; then raise your first fund from Portfolio.')}
+            </p>
+            <BecomeInvestor label={t('Become an investor')} />
+          </>
+        ) : (
+          <Button variant="secondary" onClick={() => leave({ kind: 'tab', tab: 'portfolio' })}>
+            {t('Raise a fund in Portfolio')}
           </Button>
         )}
       </PathCard>
@@ -1336,7 +1351,7 @@ function AllocatorHub({ open }: { open?: (app: 'invest') => void }) {
 
 export type CapitalTab = 'exit' | 'markets' | 'allocate';
 
-export function CapitalHub({ open }: { open?: (app: 'invest') => void }) {
+export function CapitalHub() {
   const { view } = useView();
   const founder = (view.capital?.exits.length ?? 0) > 0;
   const backer = (view.capital?.stakes.length ?? 0) > 0;
@@ -1363,7 +1378,7 @@ export function CapitalHub({ open }: { open?: (app: 'invest') => void }) {
         </>
       )}
       {tab === 'markets' && <PublicMarkets />}
-      {tab === 'allocate' && <AllocatorHub open={open} />}
+      {tab === 'allocate' && <AllocatorHub />}
     </div>
   );
 }

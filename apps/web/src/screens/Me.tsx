@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNav } from '../phone/bus';
 import { LifeBarsPanel } from '../LifeBars';
-import type { Industry, RevenueModel, Stage } from '@runway/engine';
+import type { Industry, RevenueModel } from '@runway/engine';
 import { api } from '../api';
 import { LANGS, setLang, t, tx, useLang } from '../i18n';
-import { amountInput, money, parseAmount, stars } from '../format';
+import { money, parseAmount, stars } from '../format';
 import { useView } from '../store';
 import { Bar, Button, Card, Confirm, Empty, Field, Pill, Sparkline, Stat } from '../ui';
 import { Chats } from './Chat';
@@ -21,6 +21,7 @@ import { ProfileDetails } from './ProfileDetails';
 import { industryFromIdea } from './industryGuess';
 import { LifestyleCard } from './Lifestyle';
 import { FoundBank } from './Bank';
+import { BecomeInvestor } from './BecomeInvestor';
 import { BankInvitations } from './BankLicence';
 import { setSetting, useSimple, useSimpleAvailable } from '../phone/settings';
 import { openLiving } from '../experiences/living-bus';
@@ -775,57 +776,12 @@ function WhereYouBank() {
 }
 
 function CareerMoves() {
-  const { view, send, meta } = useView();
-  const [sectors, setSectors] = useState<Industry[]>(['fintech']);
-  const [check, setCheck] = useState(amountInput(Math.round(view.market.costOfLiving * 2)));
+  const { view } = useView();
   if (view.me.role !== 'founder' && view.companies.some((c) => c.status === 'active')) return null;
   return (
     <Card title={t('Career moves')}>
       {view.me.role === 'founder' ? (
-        <>
-          <p className="small muted">
-            {t('Founder → investor: needs a year of living costs in savings.')}
-          </p>
-          <div className="chips">
-            {meta?.industries.map((i) => (
-              <button
-                key={i.id}
-                className="chip"
-                aria-pressed={sectors.includes(i.id as Industry)}
-                onClick={() =>
-                  setSectors((s) =>
-                    s.includes(i.id as Industry)
-                      ? s.filter((x) => x !== i.id)
-                      : [...s, i.id as Industry],
-                  )
-                }
-              >
-                {tx(i.label)}
-              </button>
-            ))}
-          </div>
-          <Field label={t('Typical cheque')}>
-            {(id) => <input id={id} value={check} onChange={(e) => setCheck(e.target.value)} />}
-          </Field>
-          <Button
-            variant="subtle"
-            onClick={() =>
-              void send(
-                {
-                  type: 'player.becomeInvestor',
-                  investor: {
-                    sectors,
-                    stages: ['pre-seed', 'seed'] as Stage[],
-                    checkSize: parseAmount(check) ?? 0,
-                  },
-                },
-                (r: { message: string }) => tx(r.message),
-              )
-            }
-          >
-            {t('Become an angel')}
-          </Button>
-        </>
+        <BecomeInvestor />
       ) : (
         <>
           <p className="small muted">{t('Investor → founder: start a company any time.')}</p>
