@@ -159,6 +159,8 @@ export {
   round8On,
   ROUND9_NOTE,
   round9On,
+  ROUND10_NOTE,
+  round10On,
   RELEASES,
 } from './releases.js';
 // Market liquidity: AI market makers, the book and the fill preview.

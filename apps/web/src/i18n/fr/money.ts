@@ -98,6 +98,9 @@ export const money: Record<string, string> = {
   'No outside money yet': 'Pas encore de fonds extérieurs',
   'Model valuation': 'Valorisation modèle',
   'Stock market value': 'Valeur en bourse',
+  'Its stock market value: buyers pay a premium to the share price':
+    'Sa valeur en bourse : les acheteurs paient une prime sur le cours',
+  'On the stock market': 'En bourse',
   '{price} a share': '{price} par action',
   '{n}x ARR': '{n}x l’ARR',
   'Pre-revenue: team and market': 'Pré-revenus : équipe et marché',

@@ -42,7 +42,7 @@ import type { Company, ExchangeState, Id, LiquidityState, MarketState, World } f
 import { getMarket, isEstablished, nextStage } from './helpers.js';
 import { account, transfer, withTx } from './ledger.js';
 import { clamp, lerp } from './math.js';
-import { liquidityOn, round9On } from './releases.js';
+import { liquidityOn, round10On, round9On } from './releases.js';
 import { valueCompany } from './valuation.js';
 
 /** Every number of the market makers' model in one place. */
@@ -92,6 +92,8 @@ export const LIQUIDITY = {
    * months) as the company's own sales and profit take over.
    */
   anchorFade: 0.93,
+  /** Round 10: how far sales since the listing can move a player's listing value. */
+  salesRange: [0.1, 20] as const,
   /** Buybacks: below this share of fair value, up to this much of last month's profit and cash. */
   buybackBelow: 0.9,
   buybackProfit: 0.3,
@@ -192,8 +194,34 @@ export function listingAnchor(world: World, c: Company): number {
   // Listings before round 9 kept the listing price as the first of their history.
   const listPrice = ipo.listPrice ?? ipo.history?.[0] ?? 0;
   if (listPrice <= 0) return 0;
+  // Round 10: no fade. The listing value moves with sales since the listing.
+  if (round10On(world)) {
+    const base = Math.max(listPrice, ipo.listValue ?? 0);
+    return base * fullyDiluted(c.capTable) * salesSinceListing(c);
+  }
   const months = Math.max(0, getMarket(world, c.market).month - (ipo.listedMonth ?? 0));
   return listPrice * fullyDiluted(c.capTable) * L.anchorFade ** months;
+}
+
+const avgRevenue = (rows: { revenue: number }[]) =>
+  rows.length ? rows.reduce((a, r) => a + r.revenue, 0) / rows.length : 0;
+
+/** Average monthly sales over the three months before a listing (local minor units). */
+export function revenueBeforeListing(c: Company, listedMonth: number): number {
+  return avgRevenue(c.finance.history.filter((r) => r.month < listedMonth).slice(-3));
+}
+
+/**
+ * Round 10: sales now (the last three months) over sales at the listing, the
+ * factor a player's listing value moves by. 1 when there were no sales to
+ * compare (a listing before its first sales, or one older than the P&L kept).
+ */
+export function salesSinceListing(c: Company): number {
+  const ipo = c.ipo;
+  if (!ipo) return 1;
+  const before = ipo.listRevenue ?? revenueBeforeListing(c, ipo.listedMonth ?? 0);
+  const now = avgRevenue(c.finance.history.slice(-3));
+  return before > 0 ? clamp(now / before, L.salesRange[0], L.salesRange[1]) : 1;
 }
 
 // ---------------------------------------------------------------- the book

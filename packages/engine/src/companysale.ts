@@ -24,7 +24,7 @@
  * Determinism: every draw comes from `deriveRng(seed, 'sale-…', …)`.
  */
 import { ACQUIRERS, acquirersIn, type Acquirer, type AcquirerKind } from './data/acquirers.js';
-import { closePricedRound, waterfall } from './captable.js';
+import { closePricedRound, fullyDiluted, waterfall } from './captable.js';
 import { transfer } from './ledger.js';
 import { openDeal } from './deals.js';
 import { ensure, fail } from './errors.js';
@@ -39,7 +39,8 @@ import {
 } from './helpers.js';
 import { clamp } from './math.js';
 import { formatMoney } from './money.js';
-import { founderExitsOn } from './releases.js';
+import { founderExitsOn, round10On } from './releases.js';
+import { fairPrice } from './liquidity.js';
 import { deriveRng } from './rng.js';
 import { monthlyGrowth, valueCompany } from './valuation.js';
 import type { MarketId } from './data/markets.js';
@@ -125,8 +126,17 @@ export function fundamentals(world: World, c: Company): Fundamentals {
   };
 }
 
-/** Fair value for a sale: the valuation model, never below the last round's post-money. */
+/**
+ * Fair value for a sale: the valuation model, never below the last round's
+ * post-money. Round 10: a listed company's is its stock market value (or
+ * the market's fair value, if higher), so a takeover bid is a premium to
+ * the share price.
+ */
 export function fairValue(world: World, c: Company): number {
+  if (c.ipo?.status === 'listed' && round10On(world)) {
+    const fd = fullyDiluted(c.capTable);
+    return Math.round(Math.max(c.ipo.price ?? 0, fairPrice(world, c)) * fd);
+  }
   return Math.max(valueCompany(world, c, nextStage(c.lastRound)).value, c.capTable.lastPostMoney);
 }
 
@@ -225,7 +235,7 @@ export function saleBlocker(world: World, p: Player, c: Company): string | null 
   if (!founderExitsOn(world)) return 'Not available yet.';
   if (c.status !== 'active') return 'This company is no longer operating.';
   if (!c.founderIds.includes(p.id)) return 'Only a founder can sell the company.';
-  if (c.ipo?.status === 'listed')
+  if (c.ipo?.status === 'listed' && !round10On(world))
     return 'Your company is listed: buyers make offers on the market.';
   if (isEstablished(c)) return 'This company trades on the exchange.';
   if (c.setup && !c.setup.doneMonth) return 'Finish setting up the company first.';
@@ -295,7 +305,7 @@ export function settleSaleOffers(world: World, market: MarketId, month: number) 
   for (const c of Object.values(world.companies)) {
     if (c.market !== market || c.status !== 'active' || c.ai || isEstablished(c)) continue;
     if (
-      c.ipo?.status === 'listed' ||
+      (c.ipo?.status === 'listed' && !round10On(world)) ||
       !c.founderIds.some((id) => world.players[id] && !world.players[id]!.ai)
     )
       continue;

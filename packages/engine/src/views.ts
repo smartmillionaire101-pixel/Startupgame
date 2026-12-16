@@ -21,6 +21,7 @@ import {
   lifeBarsOn,
   placesOn,
   shopOn,
+  round10On,
 } from './releases.js';
 import { homeStyleView } from './homestyle.js';
 import { homeGuestsView } from './homeguests.js';
@@ -263,7 +264,13 @@ export function companyDetail(world: World, c: Company, viewerId: Id | null = nu
   const m = getMarket(world, c.market);
   const cash = world.accounts[c.account]!.balance;
   const stage = nextStage(c.lastRound);
-  const valuation = valueCompany(world, c, stage);
+  const model = valueCompany(world, c, stage);
+  // Round 10: a listed company is worth its stock market value on every screen.
+  const listedCap =
+    c.ipo?.status === 'listed' && round10On(world)
+      ? Math.round((c.ipo.price ?? 0) * fullyDiluted(c.capTable))
+      : null;
+  const valuation = listedCap !== null ? { ...model, value: listedCap } : model;
   return {
     ...publicCompany(world, c),
     revenueModel: c.revenueModel,
