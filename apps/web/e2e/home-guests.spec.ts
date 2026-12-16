@@ -319,3 +319,28 @@ test('the designer shows three designs; pick one and pay', async ({ page }) => {
     .poll(async () => (await state(page)).me.designer?.job?.status, { timeout: 10_000 })
     .toBe('done');
 });
+
+test('a plan waiting from before: the designer opens on its start, the plan a tap away', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await founder(page);
+  const scene = await goHome(page);
+  await hudMore(scene);
+  await scene.getByRole('button', { name: 'Hire a designer' }).click();
+  const sheet = scene.getByRole('dialog', { name: 'Interior designer' });
+  await sheet.locator('[data-designer-custom]').click();
+  await sheet.locator('[data-designer-style="afro"]').click();
+  await sheet.locator('[data-designer-budget="essentials"]').click();
+  await sheet.locator('[data-designer-propose]').click();
+  await expect(sheet.locator('[data-designer-step="preview"]')).toBeVisible({ timeout: 10_000 });
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+
+  await hudMore(scene);
+  await scene.getByRole('button', { name: 'Hire a designer' }).click();
+  await expect(sheet.locator('[data-designer-step="start"]')).toBeVisible();
+  await expect(sheet.locator('[data-designer-three]')).toBeVisible();
+  await sheet.locator('[data-designer-last]').click();
+  await expect(sheet.locator('[data-designer-step="preview"]')).toBeVisible();
+});

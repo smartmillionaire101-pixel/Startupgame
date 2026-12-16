@@ -101,6 +101,7 @@ export function DesignerSheet({
   onPreview,
   onHomes,
   onOptions,
+  planFirst,
 }: {
   designer: DesignerView;
   look: AvatarLook;
@@ -120,6 +121,8 @@ export function DesignerSheet({
   onPreview: () => void;
   /** Designer luxury: the homes on the market (a bigger home for a budget that outgrows this one). */
   onHomes?: () => void;
+  /** Open on the plan waiting for you (back from seeing it in your home). */
+  planFirst?: boolean;
   /** Round 11: three designs for the whole home (nothing bought). */
   onOptions?: (o: {
     budget?: BudgetId;
@@ -140,6 +143,14 @@ export function DesignerSheet({
   const [showOpts, setShowOpts] = useState(false);
   const [custom, setCustom] = useState(!onOptions);
   const [budgetSet, setBudgetSet] = useState(false);
+  // Player feedback (round 12): a plan proposed before the three designs
+  // existed opened straight onto that one plan. The sheet opens on the start
+  // step; the plan waiting shows once asked for, or once proposed here.
+  const [planOpen, setPlanOpen] = useState(!!planFirst || !onOptions);
+  const propose: typeof onPropose = (o) => {
+    setPlanOpen(true);
+    onPropose(o);
+  };
   const first = designer.designer.name.split(' ')[0]!;
   const fmt = (v: number) => money(v, cur);
   const who = (
@@ -169,7 +180,7 @@ export function DesignerSheet({
   const pickOption = (o: DesignOption) => {
     if (!opts) return;
     setShowOpts(false);
-    onPropose({
+    propose({
       style: o.style,
       budget: opts.budget,
       keep,
@@ -259,7 +270,7 @@ export function DesignerSheet({
       </div>
     );
 
-  if (job && job.status === 'proposed')
+  if (job && job.status === 'proposed' && planOpen)
     return (
       <div className="home-sheet-body designer" data-designer-step="preview">
         {who}
@@ -380,7 +391,7 @@ export function DesignerSheet({
             disabled={busy}
             data-designer-reroll=""
             onClick={() =>
-              onPropose({
+              propose({
                 style: job.style as StyleId,
                 budget: job.budget as BudgetId,
                 keep: job.keep,
@@ -461,6 +472,16 @@ export function DesignerSheet({
         >
           {t('Choose the style and budget myself')}
         </Button>
+        {job && job.status === 'proposed' && (
+          <Button
+            variant="ghost"
+            disabled={busy}
+            data-designer-last=""
+            onClick={() => setPlanOpen(true)}
+          >
+            {t('See my last plan')}
+          </Button>
+        )}
       </div>
     );
 
@@ -581,7 +602,7 @@ export function DesignerSheet({
         data-designer-propose=""
         onClick={() => {
           setAgain(false);
-          onPropose({
+          propose({
             style,
             budget,
             keep,

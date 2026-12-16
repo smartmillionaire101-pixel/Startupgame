@@ -4,6 +4,7 @@
  * engine's homeguests.ts).
  */
 export const homeDesigner: Record<string, string> = {
+  'See my last plan': 'Voir mon dernier projet',
   'Interior designer': 'Décorateur d’intérieur',
   '{name}’s plan: {style}': 'Le projet de {name} : {style}',
   'What they’ll do': 'Ce qui sera fait',
