@@ -4,7 +4,7 @@
  * stock market, your wealth split into what you can spend and what is only
  * on paper, and the Capital Allocator paths after liquidity.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Command, PlayerView } from '@runway/engine';
 import { money, moneyCents, parseAmount, pct } from '../format';
 import { t, tx } from '../i18n';
@@ -13,7 +13,6 @@ import { useView } from '../store';
 import { Bar, Button, Card, Empty, Field, ListRow, Pill, Segmented, Stat } from '../ui';
 import { FoundCompany } from './Me';
 import { BecomeInvestor } from './BecomeInvestor';
-import { onCapitalTab, takeCapitalTab, type CapitalTab } from './capitalTab';
 import { useLeaveTo } from '../phone/bus';
 import { ReviewInvestors } from './Pipeline';
 import { CompanyAnalysis, ExchangeChips, ExchangeHead, OtherExchanges, StockRow } from './Stocks';
@@ -1350,16 +1349,13 @@ function AllocatorHub() {
 
 // ---------------------------------------------------------------- the hub
 
-export type { CapitalTab };
+export type CapitalTab = 'exit' | 'markets' | 'allocate';
 
 export function CapitalHub() {
   const { view } = useView();
   const founder = (view.capital?.exits.length ?? 0) > 0;
   const backer = (view.capital?.stakes.length ?? 0) > 0;
-  const [tab, setTab] = useState<CapitalTab>(
-    () => takeCapitalTab() ?? (founder || backer ? 'exit' : 'markets'),
-  );
-  useEffect(() => onCapitalTab(setTab), []);
+  const [tab, setTab] = useState<CapitalTab>(founder || backer ? 'exit' : 'markets');
   return (
     <div className="stack capital-hub">
       <OffersForYou />

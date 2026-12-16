@@ -128,9 +128,9 @@ export const journey: Record<string, string> = {
   'Accept an acquisition offer: the cap table pays out':
     'Acceptez une offre de rachat : la table de capitalisation est payée',
   'Become an investor': 'Devenez investisseur',
-  'From the Capital app, with a year of savings': 'Depuis l’app Capital, avec un an d’économies',
+  'From your profile, with a year of savings': 'Depuis votre profil, avec un an d’économies',
   'Invest in a startup': 'Investissez dans une startup',
-  'Back a founder with your own money': 'Soutenez un fondateur avec votre propre argent',
+  'Back a founder from the Invest app': 'Soutenez un fondateur depuis l’app Investir',
   'Raise a fund': 'Levez un fonds',
   'Pitch LPs and invest their money': 'Convainquez des LP et investissez leur argent',
   // ---- opportunity and personal prompts

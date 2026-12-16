@@ -9,7 +9,6 @@ import { t, tx } from '../../i18n';
 import { useView } from '../../store';
 import { Button } from '../../ui';
 import { hash } from '../../city/contract';
-import { openCapitalTab } from '../../screens/capitalTab';
 import { hereField } from '../../city/life';
 import { cityViewOf } from '../../city/travel';
 import { H, Line, Nothing, isObj, num, str, type PhoneCtx, type View } from '../shared';
@@ -156,7 +155,7 @@ function tickersOf(view: View): Ticker[] {
   });
 }
 
-export function Invest({ ctx }: { ctx: PhoneCtx }) {
+export function Invest(_: { ctx: PhoneCtx }) {
   const { view, cur, send } = useView();
   const flow = dealFlowOf(view);
   const tickers = tickersOf(view);
@@ -222,20 +221,6 @@ export function Invest({ ctx }: { ctx: PhoneCtx }) {
               .map((r) => (
                 <Line key={r.holderId} label={tx(r.name)} value={`${r.pct}%`} />
               ))}
-            {/* Player feedback (round 12): a founder came here to invest. */}
-            <p className="small muted">
-              {t('To invest in other startups, first set up as an investor.')}
-            </p>
-            <Button
-              variant="secondary"
-              data-invest-allocate
-              onClick={() => {
-                openCapitalTab('allocate');
-                ctx.open('capital');
-              }}
-            >
-              {t('Set up as an investor')}
-            </Button>
           </>
         ) : (
           <p className="small muted">{t('No stakes yet.')}</p>

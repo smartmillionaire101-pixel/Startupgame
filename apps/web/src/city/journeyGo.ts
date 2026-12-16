@@ -9,7 +9,6 @@ import { useNav, type PhoneApp } from '../phone/bus';
 import type { TabId } from '../phone/navigate';
 import { openSky } from '../experiences/sky-bus';
 import { openCompanyTab } from '../screens/Company';
-import { openCapitalTab } from '../screens/capitalTab';
 import type { JourneyGo } from './journey';
 
 export interface JourneyGoHandlers {
@@ -30,7 +29,6 @@ export function runJourneyGo(g: JourneyGo, h: JourneyGoHandlers) {
       h.place(g.place);
       return;
     case 'app':
-      if (g.app === 'capital' && g.section) openCapitalTab(g.section);
       h.app(g.app as PhoneApp);
       return;
     case 'tab':

@@ -51,8 +51,7 @@ export type JourneyGo =
       /** A section of that tab (the Company tab's Team, say). */
       section?: 'team' | 'roadmap' | 'branches';
     }
-  /** `section`: the Capital app's Allocate tab (its founder-to-investor paths). */
-  | { kind: 'app'; app: string; section?: 'allocate' };
+  | { kind: 'app'; app: string };
 
 export interface JourneyStep {
   /** `<chapter>.<step>`, stable: the client keys its copy on it. */
@@ -299,16 +298,7 @@ function mentored(world: World, p: Player): boolean {
   );
 }
 
-const go = {
-  capital: { kind: 'app', app: 'capital' } as JourneyGo,
-  /**
-   * Player feedback (round 12): "Raise a fund" and "Invest in a startup"
-   * opened the Invest app, which shows a founder their own cap table. The
-   * allocator steps open the Capital app's Allocate tab, where a founder
-   * becomes an investor first.
-   */
-  allocate: { kind: 'app', app: 'capital', section: 'allocate' } as JourneyGo,
-};
+const go = { capital: { kind: 'app', app: 'capital' } as JourneyGo };
 
 function invested(world: World, p: Player): boolean {
   if (p.milestones['investor.first-check'] !== undefined) return true;
@@ -649,32 +639,32 @@ export const CHAPTERS: ChapterDef[] = [
         'allocator.investor',
         'Become an investor',
         p.role === 'investor' || !!p.investor,
-        go.allocate,
+        { kind: 'tab', tab: 'me' },
         { optional: true },
       ),
       step(
         'allocator.invest',
         'Invest in a startup',
         invested(world, p),
-        p.role === 'investor' ? { kind: 'tab', tab: 'deals' } : go.allocate,
+        { kind: 'app', app: 'invest' },
         { optional: true },
       ),
       step(
         'allocator.fund',
         'Raise a fund',
         p.milestones['investor.fund-1'] !== undefined,
-        p.role === 'investor' ? { kind: 'tab', tab: 'portfolio' } : go.allocate,
+        { kind: 'app', app: 'invest' },
         { optional: true },
       ),
       // Founder Journey 5: the other ways to put money and experience to work.
-      step('allocator.mentor', 'Mentor a startup', mentored(world, p), go.allocate, {
+      step('allocator.mentor', 'Mentor a startup', mentored(world, p), go.capital, {
         optional: true,
       }),
       step(
         'allocator.give',
         'Give to a cause',
         (p.allocator?.pledges?.length ?? 0) > 0,
-        go.allocate,
+        go.capital,
         { optional: true },
       ),
       step(
