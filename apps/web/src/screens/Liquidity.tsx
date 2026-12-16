@@ -229,11 +229,30 @@ export function SellPreview({
   brokerBps: number;
 }) {
   const plan = fillPlan(liq.book, 'sell', shares);
+  // Player feedback: "my share value was £74m, it fell to £67m when I sold".
+  // What the shares are worth at today's price, and why you get less, in one line.
+  const worth = Math.round(plan.shares * liq.book.price);
+  const fee = Math.round((plan.gross * brokerBps) / 10_000);
+  const net = plan.gross - fee;
+  const moved = Math.max(0, worth - plan.gross);
   return (
     <div className="stock-preview" data-sell-preview>
       <p className="small">
         <strong data-impact>{impactText('sell', money(plan.gross, cur), plan.move)}</strong>
       </p>
+      {plan.shares > 0 && (
+        <p className="small" data-sell-gap>
+          {t(
+            'Worth {worth} at today’s price. You get {net}: {moved} less because the price falls as buyers take your shares, and {fee} broker’s fee. Tax comes off after. Selling in smaller parts over a few months gets you closer to the full value.',
+            {
+              worth: money(worth, cur),
+              net: money(net, cur),
+              moved: money(moved, cur),
+              fee: money(fee, cur),
+            },
+          )}
+        </p>
+      )}
       <PlanLines plan={plan} b={liq.book} cur={cur} brokerBps={brokerBps} />
       {plan.remainder > 0 && (
         <p className="warn small" data-block-preview>

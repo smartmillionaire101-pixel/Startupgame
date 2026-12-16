@@ -1057,6 +1057,22 @@ export const commandSchema = z.discriminatedUnion('type', [
     reroll: z.boolean().optional(),
     /** Designer luxury: the full budget on instalments (a deposit now, the rest monthly). */
     instalments: z.boolean().optional(),
+    /** One of the three designs (`home.designer.options`): its take. */
+    take: z.number().int().min(0).max(50).optional(),
+  }),
+  /** Three designs for the whole home at once (nothing bought): pick one with `propose`. */
+  z.object({
+    type: z.literal('home.designer.options'),
+    budget: z.enum(['essentials', 'comfort', 'premium', 'luxury']).optional(),
+    keep: z.boolean().optional(),
+    rooms: z
+      .array(z.string().regex(/^[0-3]:[a-z-]{2,20}$/))
+      .max(12)
+      .optional(),
+    fitted: z.record(z.string().max(24), z.number().int().min(0).max(3)).optional(),
+    instalments: z.boolean().optional(),
+    /** 0: the first three styles; 1, 2 …: three more. */
+    set: z.number().int().min(0).max(50).optional(),
   }),
   z.object({ type: z.literal('home.designer.accept') }),
   z.object({ type: z.literal('home.designer.decline') }),

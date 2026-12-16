@@ -219,3 +219,85 @@
 .designer-outgrown p {
   margin: 0;
 }
+
+/* Round 11: three designs for the whole home, each a little room in its colours. */
+.designer-bubble {
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: 12px;
+  background: var(--surface-2, var(--surface));
+  font-size: 0.9rem;
+}
+.designer-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+.designer-option {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 0.65rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.4rem;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2, var(--surface));
+  cursor: pointer;
+}
+.designer-option:hover:not(:disabled),
+.designer-option:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+  outline: none;
+}
+.designer-option:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.designer-option-text {
+  display: grid;
+  gap: 0.1rem;
+}
+.designer-option-text small {
+  color: var(--muted);
+}
+.designer-room {
+  position: relative;
+  width: 96px;
+  height: 64px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.designer-room > span {
+  position: absolute;
+}
+.designer-room-wall {
+  inset: 0 0 34% 0;
+  filter: saturate(0.8) brightness(1.05);
+}
+.designer-room-floor {
+  inset: 66% 0 0 0;
+}
+.designer-room-art {
+  left: 20%;
+  top: 14%;
+  width: 22%;
+  height: 26%;
+  border-radius: 2px;
+  filter: brightness(0.75);
+}
+.designer-room-sofa {
+  left: 12%;
+  bottom: 20%;
+  width: 46%;
+  height: 26%;
+  border-radius: 6px 6px 3px 3px;
+  filter: brightness(0.85);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.2);
+}

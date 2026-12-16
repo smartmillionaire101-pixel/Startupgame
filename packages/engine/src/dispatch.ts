@@ -1,5 +1,5 @@
 import { addHomeGuest, clearHomeGuests, guestsLeave } from './homeguests.js';
-import { acceptDesign, declineDesign, proposeDesign } from './designer.js';
+import { acceptDesign, declineDesign, designOptions, proposeDesign } from './designer.js';
 import { shopOrder, type OrderLine } from './basket.js';
 import { livingCommand, orderFurniture, queueDelivery } from './living.js';
 import {
@@ -1878,6 +1878,19 @@ function apply(world: World, cmd: Command, ctx: CommandContext): unknown {
         ...(cmd.fitted ? { fitted: cmd.fitted } : {}),
         ...(cmd.reroll ? { reroll: true } : {}),
         ...(cmd.instalments ? { instalments: true } : {}),
+        ...(cmd.take !== undefined ? { take: cmd.take } : {}),
+      });
+    case 'home.designer.options':
+      if (!feedbackOn(world)) return fail('command.unknown', 'Unknown command.');
+      if (cmd.instalments && !designerLuxuryOn(world))
+        return fail('command.unknown', 'Unknown command.');
+      return designOptions(world, me, {
+        ...(cmd.budget ? { budget: cmd.budget } : {}),
+        ...(cmd.keep !== undefined ? { keep: cmd.keep } : {}),
+        ...(cmd.rooms ? { rooms: cmd.rooms } : {}),
+        ...(cmd.fitted ? { fitted: cmd.fitted } : {}),
+        ...(cmd.instalments ? { instalments: true } : {}),
+        ...(cmd.set !== undefined ? { set: cmd.set } : {}),
       });
     case 'home.designer.accept':
       if (!feedbackOn(world)) return fail('command.unknown', 'Unknown command.');

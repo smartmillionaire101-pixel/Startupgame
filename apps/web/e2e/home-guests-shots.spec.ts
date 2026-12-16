@@ -133,6 +133,7 @@ test('the interior designer: pick, preview, result in 3D and in Lite', async ({ 
   await hudMore(scene);
   await scene.getByRole('button', { name: 'Hire a designer' }).click();
   const sheet = scene.getByRole('dialog', { name: 'Interior designer' });
+  await sheet.locator('[data-designer-custom]').click();
   await sheet.locator('[data-designer-style="afro"]').click();
   await sheet.locator('[data-designer-budget="comfort"]').click();
   await shot(page, 'designer-1-pick');

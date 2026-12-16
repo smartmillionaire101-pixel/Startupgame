@@ -116,6 +116,7 @@ for (const market of [
     await hudMore(scene);
     await scene.getByRole('button', { name: 'Hire a designer' }).click();
     const sheet = scene.getByRole('dialog', { name: 'Interior designer' });
+    await sheet.locator('[data-designer-custom]').click();
     const card = sheet.locator('[data-designer-style="local"]');
     await card.click();
     await sheet.locator(`[data-designer-budget="${BUDGET}"]`).click();

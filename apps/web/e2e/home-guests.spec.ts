@@ -171,6 +171,8 @@ test('hire the interior designer: a style and a budget, the plan and its price, 
   await hudMore(scene);
   await scene.getByRole('button', { name: 'Hire a designer' }).click();
   const sheet = scene.getByRole('dialog', { name: 'Interior designer' });
+  // Round 11: the style and budget form is behind "Choose it myself".
+  await sheet.locator('[data-designer-custom]').click();
   await expect(sheet.locator('[data-designer-step="pick"]')).toBeVisible();
   await sheet.locator('[data-designer-style="afro"]').click();
   await sheet.locator('[data-designer-budget="essentials"]').click();
@@ -226,6 +228,7 @@ test('a new founder in Lagos: No expense spared fitted to their cash, or in full
   await hudMore(scene);
   await scene.getByRole('button', { name: 'Hire a designer' }).click();
   const sheet = scene.getByRole('dialog', { name: 'Interior designer' });
+  await sheet.locator('[data-designer-custom]').click();
   await sheet.locator('[data-designer-style="local"]').click();
   const card = sheet.locator('[data-designer-budget="luxury"]');
   await card.click();
@@ -250,6 +253,7 @@ test('a new founder in Lagos: No expense spared fitted to their cash, or in full
   // In instalments: the whole budget, more than the cash, a deposit and the fee today.
   await hudMore(scene);
   await scene.getByRole('button', { name: 'Hire a designer' }).click();
+  await sheet.locator('[data-designer-custom]').click();
   await sheet.locator('[data-designer-style="local"]').click();
   await sheet.locator('[data-designer-budget="luxury"]').click();
   await sheet.locator('[data-designer-pay="instalments"]').click();
@@ -275,4 +279,43 @@ test('a new founder in Lagos: No expense spared fitted to their cash, or in full
   expect(loan.monthlyPayment).toBe(monthly);
   expect(loan.monthsLeft).toBe(24);
   await expect(scene.locator('[data-furniture="sofa"][data-owned="1"]')).toHaveCount(1);
+});
+
+/**
+ * Round 11 ("I'd like to just click on it, let it do designs and give me
+ * options, I select the design I want for all floors and pay"): one tap,
+ * three designs for the whole home, pick one, pay.
+ */
+test('the designer shows three designs; pick one and pay', async ({ page }) => {
+  test.setTimeout(120_000);
+  await founder(page);
+  const scene = await goHome(page);
+  const before = await state(page);
+
+  await hudMore(scene);
+  await scene.getByRole('button', { name: 'Hire a designer' }).click();
+  const sheet = scene.getByRole('dialog', { name: 'Interior designer' });
+  await expect(sheet.locator('[data-designer-step="start"]')).toBeVisible();
+  await sheet.locator('[data-designer-three]').click();
+  const options = sheet.locator('[data-designer-option]');
+  await expect(options).toHaveCount(3, { timeout: 10_000 });
+  // Nothing bought yet.
+  expect((await state(page)).accounts.local.balance).toBe(before.accounts.local.balance);
+  await options.nth(1).click();
+  const preview = sheet.locator('[data-designer-step="preview"]');
+  await expect(preview).toBeVisible({ timeout: 10_000 });
+  // Back to the three, and on to another.
+  await preview.locator('[data-designer-back]').click();
+  await expect(options).toHaveCount(3);
+  await options.nth(0).click();
+  await expect(preview).toBeVisible({ timeout: 10_000 });
+  const quoted = Number(
+    await preview.locator('[data-designer-total]').getAttribute('data-designer-total'),
+  );
+  expect(quoted).toBeGreaterThan(0);
+  await preview.locator('[data-designer-accept]').click();
+  await expect(sheet).toBeHidden({ timeout: 10_000 });
+  await expect
+    .poll(async () => (await state(page)).me.designer?.job?.status, { timeout: 10_000 })
+    .toBe('done');
 });
