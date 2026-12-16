@@ -89,6 +89,9 @@ export const phoneApps: Record<string, string> = {
   'No stakes yet. Back a company below.':
     'Aucune participation. Soutenez une entreprise ci-dessous.',
   '{pct} · put in {amount}': '{pct} · investi {amount}',
+  'To invest in other startups, first set up as an investor.':
+    'Pour investir dans d’autres startups, devenez d’abord investisseur.',
+  'Set up as an investor': 'Devenir investisseur',
   'Cap table: {name}': 'Table de capitalisation : {name}',
   'No stakes yet.': 'Aucune participation.',
   'Deal flow isn’t available in this city yet.':

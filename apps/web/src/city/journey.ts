@@ -265,10 +265,10 @@ export function stepCopy(s: Pick<JourneyStepView, 'id' | 'label' | 'progress'>):
     case 'allocator.investor':
       return {
         label: t('Become an investor'),
-        why: t('From your profile, with a year of savings'),
+        why: t('From the Capital app, with a year of savings'),
       };
     case 'allocator.invest':
-      return { label: t('Invest in a startup'), why: t('Back a founder from the Invest app') };
+      return { label: t('Invest in a startup'), why: t('Back a founder with your own money') };
     case 'allocator.fund':
       return { label: t('Raise a fund'), why: t('Pitch LPs and invest their money') };
     case 'exit.secondary':

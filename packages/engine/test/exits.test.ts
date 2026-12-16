@@ -534,6 +534,23 @@ describe('journey chapters 6 and 7', () => {
     expect(step(b.world, 'allocator.path').done).toBe(true);
     expect(step(b.world, 'allocator.path').go).toEqual({ kind: 'app', app: 'capital' });
   });
+
+  it('a founder\'s "Raise a fund" and "Invest" open Capital, Allocate, not their cap table', () => {
+    const { w } = pricedWorld();
+    const allocate = { kind: 'app', app: 'capital', section: 'allocate' };
+    for (const id of [
+      'allocator.investor',
+      'allocator.invest',
+      'allocator.fund',
+      'allocator.mentor',
+    ])
+      expect(step(w, id).go).toEqual(allocate);
+    const investor = produce(w, (d) => {
+      d.players[F]!.role = 'investor';
+    });
+    expect(step(investor, 'allocator.fund').go).toEqual({ kind: 'tab', tab: 'portfolio' });
+    expect(step(investor, 'allocator.invest').go).toEqual({ kind: 'tab', tab: 'deals' });
+  });
 });
 
 describe('replay safety', () => {
