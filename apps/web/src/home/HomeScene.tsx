@@ -376,6 +376,8 @@ export function HomeScene({
     : (hostView ? (hostView.cars ?? []) : view.me.garage.map((c) => c.modelId)).join(',');
   // The interior designer's plan, seen in your home before you accept it.
   const [designPreview, setDesignPreview] = useState(false);
+  /** The designer sheet opens on the plan waiting (back from the preview), else its start. */
+  const [designerPlanFirst, setDesignerPlanFirst] = useState(false);
   const designJob = hotelTier || hostView ? null : (view.me.designer?.job ?? null);
   const previewJob = designPreview && designJob?.status === 'proposed' ? designJob : null;
   // A home comes with its kitchen, fridge and utility room (layout.ts builtIns).
@@ -2831,6 +2833,7 @@ export function HomeScene({
             variant="secondary"
             onClick={() => {
               setDesignPreview(false);
+              setDesignerPlanFirst(true);
               setSheet('designer');
             }}
           >
@@ -2948,6 +2951,7 @@ export function HomeScene({
                   aria-haspopup="dialog"
                   onClick={() => {
                     setDesignPreview(false);
+                    setDesignerPlanFirst(false);
                     setSheet('designer');
                   }}
                 >
@@ -3222,6 +3226,7 @@ export function HomeScene({
                 busy={busy}
                 onPropose={(o) => void proposeDesign(o)}
                 onOptions={designOptions}
+                planFirst={designerPlanFirst}
                 onAccept={() => void acceptDesign()}
                 onDecline={() => void declineDesign()}
                 onPreview={() => {
