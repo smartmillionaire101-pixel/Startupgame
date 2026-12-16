@@ -5,7 +5,8 @@
 import { clamp } from './math.js';
 import { getMarket, lastPnl, usdToLocal } from './helpers.js';
 import { starMultiplier } from './stars.js';
-import { founderExitsOn } from './releases.js';
+import { founderExitsOn, round10On } from './releases.js';
+import { fullyDiluted } from './captable.js';
 import type { Company, RevenueModel, Stage, World } from './types.js';
 
 /** Investors value revenue models differently: subscription highest, services lowest (§6). */
@@ -258,3 +259,17 @@ function valueCompanyRebalanced(world: World, c: Company, stage: Stage): Valuati
     },
   };
 }
+
+/**
+ * Round 10: a listed company's value is its stock market value (share price
+ * × shares). Null when it isn't listed, or before the note: callers fall back
+ * to the valuation model.
+ */
+export function listedValue(world: World, c: Company): number | null {
+  if (c.ipo?.status !== 'listed' || !round10On(world)) return null;
+  return Math.round((c.ipo.price ?? 0) * fullyDiluted(c.capTable));
+}
+
+/** What the company is worth: its stock market value once listed, else the valuation model. */
+export const companyValue = (world: World, c: Company, stage: Stage): number =>
+  listedValue(world, c) ?? valueCompany(world, c, stage).value;

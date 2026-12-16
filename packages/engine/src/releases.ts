@@ -237,6 +237,16 @@ export const ROUND8_NOTE = 'release-2026-12-09-feedback-round8';
  */
 export const ROUND9_NOTE = 'release-2026-12-15-feedback-round9';
 
+/**
+ * Feedback round 10 (the same player, after round 9: "it is meant to be that
+ * I have raised and been valued privately at £109m, then obviously at public
+ * I should be valued higher, unless my sales reduce"). A player's listed
+ * company is worth its listing value scaled by its sales since the listing,
+ * with no fade; companies already listed are repriced when the note lands,
+ * and every screen shows that one value.
+ */
+export const ROUND10_NOTE = 'release-2026-12-16-feedback-round10';
+
 /** Every behaviour-switching note, oldest first. */
 export const RELEASES = [
   JOURNEY_EVENTS_NOTE,
@@ -259,6 +269,7 @@ export const RELEASES = [
   DESIGNER_LUXURY_NOTE,
   ROUND8_NOTE,
   ROUND9_NOTE,
+  ROUND10_NOTE,
 ] as const;
 
 /** Is `note` (or any later release note) in this world's log? */
@@ -287,3 +298,4 @@ export const liquidityOn = (w: World): boolean => releaseOn(w, LIQUIDITY_NOTE);
 export const designerLuxuryOn = (w: World): boolean => releaseOn(w, DESIGNER_LUXURY_NOTE);
 export const round8On = (w: World): boolean => releaseOn(w, ROUND8_NOTE);
 export const round9On = (w: World): boolean => releaseOn(w, ROUND9_NOTE);
+export const round10On = (w: World): boolean => releaseOn(w, ROUND10_NOTE);

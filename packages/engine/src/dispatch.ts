@@ -96,6 +96,7 @@ import {
   proposeSecondary,
   seedPublicMarket,
   sellShares,
+  repricePlayerListings,
 } from './exits.js';
 import { backSyndicate, cancelSyndicate, closeSyndicate, openSyndicate } from './syndicates.js';
 import { admitToAccelerator, foundAccelerator } from './institutions.js';
@@ -168,6 +169,7 @@ import {
   shopOn,
   branchesOn,
   founderExitsOn,
+  round10On,
 } from './releases.js';
 import { expertiseOf } from './cofounders.js';
 import {
@@ -2418,7 +2420,10 @@ function announce(world: World, cmd: Extract<Command, { type: 'system.announce' 
   const hadInvestor = investorOn(world);
   const hadGames = moreGamesOn(world);
   const hadFounderExits = founderExitsOn(world);
+  const hadRound10 = round10On(world);
   sent.push(cmd.id);
+  // Round 10: players' listings trading below their value are repriced now.
+  if (!hadRound10 && round10On(world)) repricePlayerListings(world);
   // More games: every open city's bowling alley, skydive centre and heliport open with the note.
   if (!hadGames && moreGamesOn(world))
     for (const [id, m] of Object.entries(world.markets))

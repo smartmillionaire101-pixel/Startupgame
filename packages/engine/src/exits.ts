@@ -46,7 +46,14 @@ import {
 import { fundCanInvest } from './lpfunds.js';
 import { distributeFund } from './funds.js';
 import { applyStarEvent } from './stars.js';
-import { feedbackOn, founderExitsOn, liquidityOn, round8On, round9On } from './releases.js';
+import {
+  feedbackOn,
+  founderExitsOn,
+  liquidityOn,
+  round10On,
+  round8On,
+  round9On,
+} from './releases.js';
 import {
   applyFill,
   bookOf,
@@ -54,6 +61,7 @@ import {
   listedModelValue,
   fillPlan,
   reversionOf,
+  revenueBeforeListing,
   sharesForAmount,
 } from './liquidity.js';
 import { queueBlock } from './exchange.js';
@@ -725,6 +733,8 @@ export function listCompany(world: World, me: Player, c: Company, hint?: number)
     raised,
     // Round 9: the market's fair price starts from here (liquidity.ts listingAnchor).
     ...(round9On(world) ? { listPrice: price } : {}),
+    // Round 10: the value it moves from with sales (liquidity.ts listingAnchor).
+    ...(round10On(world) ? { listValue: fair, listRevenue: revenueBeforeListing(c, m.month) } : {}),
   });
   const outlet = m.outlets.find((o) => o.type === 'national') ?? m.outlets[0];
   publish(world, {
@@ -1027,6 +1037,33 @@ function crossoverFund(world: World, me: Player, fundId: Id, companyId: Id): Fun
   const why = fundCanInvest(world, f, companyId);
   ensure(!why || world.positions[`${f.id}:${companyId}`], 'fund.notInvesting', why ?? '');
   return f;
+}
+
+/**
+ * Round 10, once when the note lands: a player's listed company that trades
+ * below its value (its listing value moved with its sales since) is repriced
+ * to that value straight away, instead of creeping up over month ends.
+ */
+export function repricePlayerListings(world: World) {
+  if (!liquidityOn(world)) return;
+  for (const c of Object.values(world.companies)) {
+    if (c.ai || !isListed(c)) continue;
+    const ipo = c.ipo!;
+    const fair = fairPrice(world, c);
+    const price = ipo.price ?? 0;
+    if (!(fair > price)) continue;
+    ipo.prevPrice = price;
+    ipo.price = fair;
+    c.capTable.lastPrice = fair;
+    c.capTable.lastPostMoney = Math.round(fair * fullyDiluted(c.capTable));
+    const m = getMarket(world, c.market);
+    for (const fid of c.founderIds)
+      notify(world, fid, {
+        month: m.month,
+        kind: 'deal',
+        text: `${c.name} is repriced on the stock market at ${money(m, Math.round(fair))} a share: its value at listing, moved with its sales since.`,
+      });
+  }
 }
 
 /**

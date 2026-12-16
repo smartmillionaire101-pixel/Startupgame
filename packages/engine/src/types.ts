@@ -641,6 +641,10 @@ export interface IpoState {
   raised?: number;
   /** Round 9: the listing price, the anchor the market's fair price fades from. */
   listPrice?: number;
+  /** Round 10: the bankers' price a share at listing (before the founder's own pick). */
+  listValue?: number;
+  /** Round 10: average monthly sales over the three months before the listing. */
+  listRevenue?: number;
 }
 
 /** A founder's sale of existing shares (no new shares are issued). */

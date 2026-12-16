@@ -147,7 +147,7 @@ import { floorGigPay, lifestyleCost, tierOf } from './personal.js';
 import { hasPublicWarning } from './stars.js';
 import { isOverloaded, managementCapacity } from './staff.js';
 import { statementPreview } from './statement.js';
-import { monthlyGrowth, valueCompany } from './valuation.js';
+import { companyValue, listedValue, monthlyGrowth, valueCompany } from './valuation.js';
 import type { MarketId } from './data/markets.js';
 import type { Company, DealCard, Id, MarketState, NewsItem, Player, World } from './types.js';
 
@@ -199,7 +199,7 @@ function diligenceView(world: World, c: Company, depth: number) {
     runwayMonths: finite(companyRunway(world, c)),
     revenueHistory: c.finance.history.slice(-12).map((h) => h.revenue),
     lastPostMoney: c.capTable.lastPostMoney,
-    modelValuation: valueCompany(world, c, nextStage(c.lastRound)).value,
+    modelValuation: companyValue(world, c, nextStage(c.lastRound)),
   };
   if (depth < 2) return { depth, ...base };
   const segs = Object.values(c.segments);
@@ -263,7 +263,10 @@ export function companyDetail(world: World, c: Company, viewerId: Id | null = nu
   const m = getMarket(world, c.market);
   const cash = world.accounts[c.account]!.balance;
   const stage = nextStage(c.lastRound);
-  const valuation = valueCompany(world, c, stage);
+  const model = valueCompany(world, c, stage);
+  // Round 10: a listed company is worth its stock market value on every screen.
+  const listedCap = listedValue(world, c);
+  const valuation = listedCap !== null ? { ...model, value: listedCap } : model;
   return {
     ...publicCompany(world, c),
     revenueModel: c.revenueModel,

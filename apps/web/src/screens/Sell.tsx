@@ -184,13 +184,25 @@ export function SellSection({ c }: { c: Company }) {
           <Stat
             label={t('Fair value')}
             value={money(s.fairValue, cur)}
-            hint={t('The valuation model, never below your last round')}
+            hint={
+              c.listed
+                ? t('Its stock market value: buyers pay a premium to the share price')
+                : t('The valuation model, never below your last round')
+            }
           />
-          <Stat
-            label={t('Last round')}
-            value={s.lastPostMoney ? money(s.lastPostMoney, cur) : '—'}
-            hint={t('Post-money')}
-          />
+          {c.listed ? (
+            <Stat
+              label={t('Share price')}
+              value={money(Math.round(c.listed.price), cur)}
+              hint={t('On the stock market')}
+            />
+          ) : (
+            <Stat
+              label={t('Last round')}
+              value={s.lastPostMoney ? money(s.lastPostMoney, cur) : '—'}
+              hint={t('Post-money')}
+            />
+          )}
         </div>
         <Bar
           label={t('What buyers see: {n}/100', { n: Math.round(f.score * 100) })}
