@@ -310,12 +310,20 @@ const PARENT: Partial<Record<TabId, TabId>> = {
   deals: 'portfolio',
   news: 'home',
 };
-const extraOf = (role: 'banker' | 'founder' | 'investor'): TabId[] =>
-  role === 'banker' ? EXTRA : [...EXTRA, role === 'founder' ? 'money' : 'deals'];
+const extraOf = (role: 'banker' | 'founder' | 'investor', hasCompany = false): TabId[] =>
+  role === 'banker'
+    ? EXTRA
+    : role === 'founder'
+      ? [...EXTRA, 'money']
+      : // An investor who still runs a company reaches its Money screen too.
+        [...EXTRA, 'deals', ...(hasCompany ? (['money'] as TabId[]) : [])];
 
 function Game() {
   const { view, send, lite } = useView();
-  const founder = view.me.role === 'founder' || view.companies.some((c) => c.status === 'active');
+  // The role decides the tabs (player feedback: a founder who sold out and
+  // became an investor still saw Company, never Portfolio, while the company
+  // ran on). An investor's company opens from the top of Portfolio.
+  const founder = view.me.role === 'founder';
   const [tab, setTab] = useState<TabId>('city');
   const [focusDeal, setFocusDeal] = useState<string | null>(null);
   const unread = view.inbox.filter((i) => !i.read).length;
@@ -338,7 +346,7 @@ function Game() {
   const hasCompany = view.companies.some((c) => c.status === 'active');
   const current =
     tabs.some((x) => x.id === tab) ||
-    extraOf(role).includes(tab) ||
+    extraOf(role, hasCompany).includes(tab) ||
     (tab === 'company' && hasCompany)
       ? tab
       : 'city';
@@ -445,7 +453,9 @@ function Game() {
             askMeTab('money');
             go('me');
           }}
-          onCompanyMoney={extraOf(role).includes('money') ? () => go('money') : undefined}
+          onCompanyMoney={
+            extraOf(role, hasCompany).includes('money') ? () => go('money') : undefined
+          }
           onPhone={() => void phoneReady.then(() => openPhone({ app: 'home' }))}
         />
         <main>

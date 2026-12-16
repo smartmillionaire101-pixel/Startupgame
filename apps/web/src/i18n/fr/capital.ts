@@ -197,6 +197,11 @@ export const capital: Record<string, string> = {
   'Back founders with your own money. Most startups fail; a few winners pay for the rest. Your money is locked up for years.':
     'Soutenez des fondateurs avec votre argent. La plupart des startups échouent ; quelques réussites paient pour les autres. Votre argent est bloqué des années.',
   'Open the Invest app': 'Ouvrir l’appli Investir',
+  'See startups raising money': 'Voir les startups qui lèvent des fonds',
+  'First become an investor; then raise your first fund from Portfolio.':
+    'Devenez d’abord investisseur, puis levez votre premier fonds depuis Portefeuille.',
+  'Raise a fund in Portfolio': 'Lever un fonds dans Portefeuille',
+  'The company you run': 'L’entreprise que vous dirigez',
   'Start a fund': 'Lancer un fonds',
   'Invest other people’s money: fees and a share of the profits, but your investors expect returns.':
     'Investissez l’argent des autres : des frais et une part des gains, mais vos investisseurs attendent des résultats.',

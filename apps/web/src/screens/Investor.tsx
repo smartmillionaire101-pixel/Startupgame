@@ -460,6 +460,18 @@ export function Portfolio() {
           <InvestorFirstSession />
         </div>
         <div className="screen-col">
+          {view.companies
+            .filter((c) => c.status === 'active')
+            .map((c) => (
+              // An investor who still runs a company (Company has no tab of its own).
+              <SimpleLink
+                key={c.id}
+                to="company"
+                emoji="🏢"
+                label={c.name}
+                hint={t('The company you run')}
+              />
+            ))}
           <SimpleLink
             to="deals"
             emoji="🤝"

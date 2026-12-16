@@ -118,7 +118,7 @@ import { CatalogueSheet } from '../shop/CatalogueSheet';
 import { onlineCatalog } from '../shop/catalog';
 import { onToPlace, takeToPlace, type ToPlace } from '../shop/vans';
 import { DeliveryBanner } from './DeliveryBanner';
-import { DesignerSheet, type BudgetId, type StyleId } from './DesignerSheet';
+import { DesignerSheet, type BudgetId, type DesignOptions, type StyleId } from './DesignerSheet';
 import { assignSpots, guestSpotList, useGuestsHere, type GuestSpot } from './guests';
 import { clockOf } from '../city/travel';
 
@@ -1834,6 +1834,7 @@ export function HomeScene({
     keep: boolean;
     reroll?: boolean;
     instalments?: boolean;
+    take?: number;
   }) => {
     setDesignPreview(false);
     await send(
@@ -1846,10 +1847,27 @@ export function HomeScene({
         fitted: designerAsk.fitted,
         ...(o.reroll ? { reroll: true } : {}),
         ...(o.instalments ? { instalments: true } : {}),
+        ...(o.take !== undefined ? { take: o.take } : {}),
       },
       (r: { message?: string }) => (r?.message ? tx(r.message) : null),
     );
   };
+  /** Round 11: three designs for the whole home at once (nothing bought). */
+  const designOptions = (o: {
+    budget?: BudgetId;
+    keep: boolean;
+    instalments?: boolean;
+    set: number;
+  }) =>
+    send<DesignOptions>({
+      type: 'home.designer.options',
+      ...(o.budget ? { budget: o.budget } : {}),
+      keep: o.keep,
+      rooms: designerAsk.rooms,
+      fitted: designerAsk.fitted,
+      ...(o.instalments ? { instalments: true } : {}),
+      set: o.set,
+    });
   const acceptDesign = async () => {
     const r = await send<{ message?: string; spent?: number; paidNow?: number }>(
       { type: 'home.designer.accept' },
@@ -3203,6 +3221,7 @@ export function HomeScene({
                 cur={cur}
                 busy={busy}
                 onPropose={(o) => void proposeDesign(o)}
+                onOptions={designOptions}
                 onAccept={() => void acceptDesign()}
                 onDecline={() => void declineDesign()}
                 onPreview={() => {

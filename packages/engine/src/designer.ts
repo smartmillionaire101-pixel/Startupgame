@@ -787,12 +787,13 @@ export function proposeDesign(
   world: World,
   me: Player,
   now: number,
-  o: Omit<DesignOptions, 'seed'> & { reroll?: boolean },
+  o: Omit<DesignOptions, 'seed'> & { reroll?: boolean; take?: number },
 ) {
   atHome(me);
   const m = getMarket(world, me.market);
   const was = me.designerJob;
-  const seed = o.reroll && was ? was.seed + 1 : 0;
+  // `take`: one of the three designs (designOptions), drawn up the same way.
+  const seed = o.reroll && was ? was.seed + 1 : (o.take ?? 0);
   const plan = designPlan(world, me, { ...o, seed });
   const fmt = (v: number) => formatMoney(v, m.data.currency);
   const fittedTo = plan.fittedTo;
@@ -842,6 +843,72 @@ export function proposeDesign(
       ? `${designer.name.split(' ')[0]} has a plan: ${fmt(job.finance.deposit + job.fee)} now, then ${fmt(job.finance.monthly)} a month for ${job.finance.months} months.`
       : `${designer.name.split(' ')[0]} has a plan: ${fmt(job.total)}, fee included.`,
   };
+}
+
+/** The order the three-design shortlist goes through the styles: the city's own first. */
+export const OPTION_STYLES = ['local', 'afro', 'modern', 'luxury', 'scandi', 'industrial'] as const;
+
+/** The biggest budget you can pay in full now (Essentials when none: it's fitted to your cash). */
+export function budgetForCash(world: World, me: Player): DesignBudgetId {
+  const m = getMarket(world, me.market);
+  const cash = Math.max(0, account(world, me.accounts.local).balance);
+  const budgets = budgetsOf(world);
+  const fits = (Object.keys(budgets) as DesignBudgetId[]).filter(
+    (id) => scale(col(m), budgets[id].capCol) <= cash,
+  );
+  return fits.at(-1) ?? 'essentials';
+}
+
+/**
+ * `home.designer.options` (player feedback: "I'd like to click on it, let it
+ * do designs and give me options, I select the design I want for all floors
+ * and pay"): three designs for the whole home at once, in three styles, at
+ * the budget you can pay (unless you pick one). Nothing is bought or stored;
+ * picking one is `home.designer.propose` with its style and `take`.
+ * `set` 1, 2 …: the next three styles, then fresh takes on them.
+ */
+export function designOptions(
+  world: World,
+  me: Player,
+  o: Omit<DesignOptions, 'seed' | 'style' | 'budget'> & { budget?: DesignBudgetId; set?: number },
+) {
+  atHome(me);
+  const m = getMarket(world, me.market);
+  const budget = o.budget ?? budgetForCash(world, me);
+  const set = Math.max(0, o.set ?? 0);
+  const n = OPTION_STYLES.length;
+  const take = Math.floor((set * 3) / n);
+  const options = [0, 1, 2].map((i) => {
+    const style = OPTION_STYLES[(set * 3 + i) % n]!;
+    const plan = designPlan(world, me, {
+      style,
+      budget,
+      seed: take,
+      ...(o.keep !== undefined ? { keep: o.keep } : {}),
+      ...(o.rooms ? { rooms: o.rooms } : {}),
+      ...(o.fitted ? { fitted: o.fitted } : {}),
+      ...(o.instalments ? { instalments: true } : {}),
+    });
+    const s = styleOf(style, m.id);
+    const floor = Object.values(plan.floors)[0] ?? null;
+    return {
+      style,
+      take,
+      label: s.label,
+      blurb: s.blurb,
+      swatch: s.swatch,
+      wall: plan.wall ? (finishSpec('wall', plan.wall)?.swatch ?? null) : null,
+      floor,
+      things: plan.lines.length,
+      rooms: Object.keys(plan.floors),
+      total: plan.total,
+      fee: plan.fee,
+      ...(plan.finance ? { monthly: plan.finance.monthly, months: plan.finance.months } : {}),
+      ...(plan.fittedTo !== undefined ? { fittedTo: plan.fittedTo } : {}),
+      empty: plan.lines.length === 0 && Object.keys(plan.floors).length === 0 && !plan.wall,
+    };
+  });
+  return { budget, set, options };
 }
 
 /** `home.designer.accept`: bought (the ordinary way) and placed; the fee paid. */

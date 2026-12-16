@@ -91,4 +91,25 @@ export const homeDesigner: Record<string, string> = {
   'Ask the designer for a plan first.': 'Demandez d’abord un projet au décorateur.',
   'No designer to send home.': 'Aucun décorateur à renvoyer.',
   'Maybe another time.': 'Une autre fois peut-être.',
+  // Round 11: three designs at once
+  'Three designs for your whole home. Tap one to see what’s in it and the price.':
+    'Trois projets pour toute votre maison. Touchez-en un pour voir ce qu’il contient et son prix.',
+  Designs: 'Projets',
+  '{amount} · then {monthly} a month · {n} things':
+    '{amount} · puis {monthly} par mois · {n} objets',
+  '{amount} · {n} things': '{amount} · {n} objets',
+  '{n} rooms on {f} floors': '{n} pièces sur {f} étages',
+  '{n} rooms': '{n} pièces',
+  'Three more designs': 'Trois autres projets',
+  'Back to my pick': 'Retour à mon choix',
+  'Choose it myself': 'Choisir moi-même',
+  'For your whole home: {rooms}.': 'Pour toute votre maison : {rooms}.',
+  'Back to the three designs': 'Retour aux trois projets',
+  'Hi! I’ll design your whole home: every room, on every floor. I’ll come back with three looks to choose from. You see the price before anything is bought.':
+    'Bonjour ! Je vais aménager toute votre maison : chaque pièce, à chaque étage. Je reviens avec trois styles au choix. Vous voyez le prix avant tout achat.',
+  'Budget: {label}': 'Budget : {label}',
+  'Budget: what you have now, {amount}': 'Budget : ce que vous avez maintenant, {amount}',
+  'Show me three designs': 'Montrez-moi trois projets',
+  'Choose the style and budget myself': 'Choisir moi-même le style et le budget',
+  'Show me three designs at this budget': 'Montrez-moi trois projets avec ce budget',
 };

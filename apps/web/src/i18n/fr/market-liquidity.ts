@@ -57,4 +57,6 @@ export const marketLiquidity: Record<string, string> = {
   'Bid {bid} · Ask {ask}': 'Achat {bid} · Vente {ask}',
   'Market makers buy at {bid} and sell at {ask}.':
     'Les teneurs de marché achètent à {bid} et vendent à {ask}.',
+  'Worth {worth} at today’s price. You get {net}: {moved} less because the price falls as buyers take your shares, and {fee} broker’s fee. Tax comes off after. Selling in smaller parts over a few months gets you closer to the full value.':
+    'Vaut {worth} au cours du jour. Vous recevez {net} : {moved} de moins car le cours baisse à mesure que les acheteurs prennent vos actions, et {fee} de frais de courtage. L’impôt est retenu ensuite. Vendre par petites parts sur quelques mois vous rapproche de la pleine valeur.',
 };

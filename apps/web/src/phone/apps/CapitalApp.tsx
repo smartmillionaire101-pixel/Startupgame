@@ -2,10 +2,10 @@
 import { CapitalHub } from '../../screens/Capital';
 import type { PhoneCtx } from '../shared';
 
-export function CapitalApp({ ctx }: { ctx: PhoneCtx }) {
+export function CapitalApp(_: { ctx: PhoneCtx }) {
   return (
     <div className="phone-stack">
-      <CapitalHub open={(app) => ctx.open(app)} />
+      <CapitalHub />
     </div>
   );
 }
