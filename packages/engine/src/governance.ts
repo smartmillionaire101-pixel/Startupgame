@@ -17,7 +17,7 @@ import { ensure } from './errors.js';
 import { getCompany, getMarket, notify, publish } from './helpers.js';
 import { newId } from './ids.js';
 import { applyStarEvent } from './stars.js';
-import { valueCompany } from './valuation.js';
+import { companyValue } from './valuation.js';
 import { nextStage } from './helpers.js';
 import { executeDeal } from './deals.js';
 import type { Company, DealCard, Id, Vote, World } from './types.js';
@@ -70,9 +70,7 @@ function aiBallot(world: World, v: Vote, holderId: string): 'yes' | 'no' | null 
     const invested = world.positions[`${holderId}:${c.id}`]?.invested ?? 0;
     if (fund) return payout >= invested ? 'yes' : 'no';
     // AI founders: sell at a fair price.
-    return d.terms.price >= valueCompany(world, c, nextStage(c.lastRound)).value * 0.9
-      ? 'yes'
-      : 'no';
+    return d.terms.price >= companyValue(world, c, nextStage(c.lastRound)) * 0.9 ? 'yes' : 'no';
   }
   if (v.kind === 'raise' && d?.terms.kind === 'investment') {
     // No punishing down rounds.

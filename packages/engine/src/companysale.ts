@@ -40,7 +40,6 @@ import {
 import { clamp } from './math.js';
 import { formatMoney } from './money.js';
 import { founderExitsOn, round10On } from './releases.js';
-import { fairPrice } from './liquidity.js';
 import { deriveRng } from './rng.js';
 import { monthlyGrowth, valueCompany } from './valuation.js';
 import type { MarketId } from './data/markets.js';
@@ -128,14 +127,13 @@ export function fundamentals(world: World, c: Company): Fundamentals {
 
 /**
  * Fair value for a sale: the valuation model, never below the last round's
- * post-money. Round 10: a listed company's is its stock market value (or
- * the market's fair value, if higher), so a takeover bid is a premium to
- * the share price.
+ * post-money. Round 10: a listed company's is its stock market value, the
+ * number every screen shows, so a takeover bid is a premium to the share
+ * price.
  */
 export function fairValue(world: World, c: Company): number {
   if (c.ipo?.status === 'listed' && round10On(world)) {
-    const fd = fullyDiluted(c.capTable);
-    return Math.round(Math.max(c.ipo.price ?? 0, fairPrice(world, c)) * fd);
+    return Math.round((c.ipo.price ?? 0) * fullyDiluted(c.capTable));
   }
   return Math.max(valueCompany(world, c, nextStage(c.lastRound)).value, c.capTable.lastPostMoney);
 }

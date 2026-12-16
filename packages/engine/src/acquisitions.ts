@@ -30,7 +30,7 @@ import { deriveRng } from './rng.js';
 import { applyStarEvent } from './stars.js';
 import { removeStaff } from './staff.js';
 import { hasVisited } from './travel.js';
-import { valueCompany } from './valuation.js';
+import { companyValue } from './valuation.js';
 import { newCapTable } from './captable.js';
 import { chargeAdvisory } from './banks.js';
 import { founderExitsOn } from './releases.js';
@@ -40,7 +40,7 @@ import type { AcquisitionTerms, Company, DealCard, Id, World } from './types.js'
 const FAIR_VALUE = { low: 0.4, high: 2.5 } as const;
 
 function acquisitionFlags(world: World, buyer: Company, target: Company, price: number): string[] {
-  const value = valueCompany(world, target, nextStage(target.lastRound)).value;
+  const value = companyValue(world, target, nextStage(target.lastRound));
   const flags: string[] = [];
   if (price < value * FAIR_VALUE.low || price > value * FAIR_VALUE.high) flags.push('fair-value');
   if (relatedParties(world, buyer, target)) flags.push('related-party');
@@ -103,7 +103,7 @@ export function proposeAcquisition(
     flags,
     ...(args.advisorBankId ? { advisorBankId: args.advisorBankId } : {}),
   };
-  const value = valueCompany(world, target, nextStage(target.lastRound)).value;
+  const value = companyValue(world, target, nextStage(target.lastRound));
   const deal = openDeal(world, {
     companyId: target.id,
     proposer: { kind: 'company', id: buyer.id },

@@ -167,7 +167,8 @@ describe('round 10: takeover bids for a listed company', () => {
     const c = x.companies[cid]!;
     expect(saleBlocker(x, x.players[F]!, c)).toBeNull();
     const marketCap = cap(c);
-    expect(fairValue(x, c)).toBeGreaterThanOrEqual(Math.round(marketCap) - 1);
+    // The Sell tab shows the same value as every other screen.
+    expect(fairValue(x, c)).toBe(Math.round(marketCap));
     x = run(x, F, { type: 'company.sale.start', companyId: cid }).world;
     const sale = playerView(x, F)!.companies.find((v) => v.id === cid)!.sale!;
     expect(sale.offers.length).toBeGreaterThan(0);
